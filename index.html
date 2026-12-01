@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Two short interactive computer science lessons by Ken Macek: checking code an AI agent wrote, and binary search.">
+<title>Two Short Lessons</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e6fd6'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+/* Same look as the two lessons: one narrow column, big targets, azure and navy on ice white. */
+:root {
+  --canvas: #f2f5fa;
+  --surface: #ffffff;
+  --ink: #122649;
+  --muted: #52618a;
+  --blue-strong: #0e6fd6;
+  --blue-soft: #e9f2fc;
+  --rule: rgba(18, 38, 73, 0.14);
+  --focus: #122649;
+  --btn-bg: #0e6fd6;
+  --btn-fg: #ffffff;
+  --font-display: "Fredoka", "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0b1528;
+    --surface: #13233f;
+    --ink: #e9effc;
+    --muted: #a8b7d6;
+    --blue-strong: #8cc4ff;
+    --blue-soft: #1b3157;
+    --rule: rgba(233, 239, 252, 0.18);
+    --focus: #f2b134;
+    --btn-bg: #3f9bff;
+    --btn-fg: #06142e;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 17px/1.5 var(--font-body);
+  padding: 28px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 34rem; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { margin: 0; font: 600 1.7rem/1.2 var(--font-display); text-wrap: balance; }
+h2 { margin: 0; font: 600 1.3rem/1.25 var(--font-display); text-wrap: balance; }
+p { margin: 0; }
+.lede { color: var(--muted); }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kicker { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.go {
+  align-self: stretch;
+  margin-top: 4px;
+  min-height: 50px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+a { color: var(--blue-strong); font-weight: 700; }
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.made { background: var(--blue-soft); border-color: transparent; }
+.made h2 { font-size: 1.1rem; }
+.foot { text-align: center; font-size: 0.85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Two short computer science lessons</h1>
+  </header>
+  <p class="lede">Sample lessons by Ken Macek. Each one is eight short steps, built for a phone. Nothing to install and no sign-in.</p>
+
+  <section class="card" aria-labelledby="one">
+    <p class="kicker">Lesson 1: testing code an AI wrote</p>
+    <h2 id="one">The agent says it works</h2>
+    <p>An AI agent hands you a function and says it tested it. You run its test, read the loop, build the input that breaks it, fix it, and pack a test kit that has to catch four wrong versions.</p>
+    <a class="go" href="agent-says-it-works/">Start lesson 1</a>
+  </section>
+
+  <section class="card" aria-labelledby="two">
+    <p class="kicker">Lesson 2: binary search</p>
+    <h2 id="two">Find the first break</h2>
+    <p>One of 16 game saves broke the game. You find it in four loads, see why the same plan handles a million saves in 20, then catch the bug in an agent's version of the search.</p>
+    <a class="go" href="find-the-first-break/">Start lesson 2</a>
+  </section>
+
+  <section class="card made" aria-labelledby="made">
+    <h2 id="made">How these were made</h2>
+    <p>I asked Claude Code, an AI coding agent, to make sample lessons for a job application. I set the brief. The agent designed and built both lessons. Separate reviewer agents then tried to break them, and the problems they found were fixed.</p>
+    <p>The Python on screen is simulated in your browser. For each lesson, a script runs the same code in real Python 3 and compares the results. Each lesson also shows its own checks, from the link at the bottom of its page.</p>
+    <p><a href="https://github.com/percycodesiOS/cs-lesson-samples">Source and check scripts on GitHub</a></p>
+  </section>
+
+  <p class="foot">Ken Macek, December 2026</p>
+</main>
+</body>
+</html>

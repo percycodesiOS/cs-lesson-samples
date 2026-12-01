@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="A short interactive lesson on checking code that an AI agent wrote. Sample lesson by Ken Macek.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e6fd6'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>html{-webkit-text-size-adjust:100%}body{margin:0}.aside a{color:var(--blue-strong);font-weight:700}a:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}</style>
+<title>The Agent Says It Works</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: one narrow column, one step on screen at a time, the action always inside thumb reach. */
+:root {
+  --canvas: #f2f5fa;
+  --surface: #ffffff;
+  --ink: #122649;
+  --muted: #52618a;
+  --blue: #1e86f0;
+  --blue-strong: #0e6fd6;
+  --blue-soft: #e9f2fc;
+  --rule: rgba(18, 38, 73, 0.14);
+  --pip: rgba(18, 38, 73, 0.3);
+  --pip-idle: rgba(18, 38, 73, 0.5);
+  --good: #156f47;
+  --good-soft: #e2f4ea;
+  --bad: #b4392b;
+  --bad-soft: #fbeae6;
+  --gold: #f2b134;
+  --focus: #122649;
+  --btn-bg: #0e6fd6;
+  --btn-fg: #ffffff;
+  --code-bg: #10224a;
+  --code-fg: #e6eeff;
+  --code-dim: #8fa3cf;
+  --code-kw: #8cc4ff;
+  --code-num: #ffd27a;
+  --code-hit: rgba(242, 177, 52, 0.24);
+  --font-display: "Fredoka", "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius: 16px;
+  --radius-lg: 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0b1528;
+    --surface: #13233f;
+    --ink: #e9effc;
+    --muted: #a8b7d6;
+    --blue: #3f9bff;
+    --blue-strong: #8cc4ff;
+    --blue-soft: #1b3157;
+    --rule: rgba(233, 239, 252, 0.18);
+    --pip: rgba(233, 239, 252, 0.3);
+    --pip-idle: rgba(233, 239, 252, 0.45);
+    --good: #6fdcaa;
+    --good-soft: #12372a;
+    --bad: #ff9c8e;
+    --bad-soft: #40201c;
+    --gold: #f2b134;
+    --focus: #f2b134;
+    --btn-bg: #3f9bff;
+    --btn-fg: #06142e;
+    --code-bg: #081226;
+    --code-fg: #e6eeff;
+    --code-dim: #8fa3cf;
+    --code-kw: #8cc4ff;
+    --code-num: #ffd27a;
+    --code-hit: rgba(242, 177, 52, 0.26);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --canvas: #0b1528;
+  --surface: #13233f;
+  --ink: #e9effc;
+  --muted: #a8b7d6;
+  --blue: #3f9bff;
+  --blue-strong: #8cc4ff;
+  --blue-soft: #1b3157;
+  --rule: rgba(233, 239, 252, 0.18);
+  --pip: rgba(233, 239, 252, 0.3);
+  --pip-idle: rgba(233, 239, 252, 0.45);
+  --good: #6fdcaa;
+  --good-soft: #12372a;
+  --bad: #ff9c8e;
+  --bad-soft: #40201c;
+  --gold: #f2b134;
+  --focus: #f2b134;
+  --btn-bg: #3f9bff;
+  --btn-fg: #06142e;
+  --code-bg: #081226;
+  --code-fg: #e6eeff;
+  --code-dim: #8fa3cf;
+  --code-kw: #8cc4ff;
+  --code-num: #ffd27a;
+  --code-hit: rgba(242, 177, 52, 0.26);
+  color-scheme: dark;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 36px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.lesson { max-width: 34rem; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; }
+
+.top { display: flex; flex-direction: column; gap: 10px; }
+.top h1 {
+  margin: 0;
+  font: 600 1.45rem/1.2 var(--font-display);
+  letter-spacing: 0.2px;
+  text-wrap: balance;
+}
+.meter { display: flex; align-items: center; gap: 12px; }
+.pips { display: flex; gap: 7px; flex: 1; min-width: 0; padding: 4px; }
+.pip {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: var(--pip-idle);
+  cursor: pointer;
+}
+.pip::after { content: ""; position: absolute; inset: -18px -3.5px; }
+.pip.done { background: var(--blue); }
+.pip.now { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pip.now:not(.done) { background: var(--gold); }
+.count { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.card h2 { margin: 0; font: 600 1.3rem/1.25 var(--font-display); text-wrap: balance; }
+.card h2:focus { outline: none; }
+.card p { margin: 0; }
+.stage { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.quote {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--blue-soft);
+  font-weight: 700;
+}
+.quote small { display: block; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.ic { font-family: var(--font-code); font-size: 0.92em; background: var(--blue-soft); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+
+.code {
+  margin: 0;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border-radius: 14px;
+  padding: 10px 0;
+  overflow-x: auto;
+  font: 400 15px/1.6 var(--font-code);
+}
+.line {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 1px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: pre;
+}
+.line .ln { color: var(--code-dim); min-width: 1.2em; text-align: right; user-select: none; }
+.line .kw { color: var(--code-kw); }
+.line .num { color: var(--code-num); }
+.line.mark { background: var(--code-hit); }
+button.line { cursor: pointer; padding-block: 10px; }
+button.line:hover { background: rgba(255, 255, 255, 0.08); }
+button.line.miss { background: rgba(255, 120, 100, 0.22); }
+button.line.hit { background: rgba(110, 220, 170, 0.26); }
+/* A tinted line needs a brighter line number: the feedback names lines by number. */
+.line.mark .ln, button.line.miss .ln, button.line.hit .ln { color: #c9d5f0; }
+
+button { font-family: var(--font-body); }
+.btn {
+  min-height: 50px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+.btn.primary { background: var(--btn-bg); color: var(--btn-fg); border-color: transparent; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.picked { border-color: var(--blue); background: var(--blue-soft); }
+.btn.right { border-color: var(--good); background: var(--good-soft); }
+.btn.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.btn.mono { font-family: var(--font-code); font-weight: 600; font-size: 0.95rem; }
+.btn.offer { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.btn.offer .cap { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.btn.offer code { font: 600 1rem/1.4 var(--font-code); }
+:is(button, input):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.code button.line:focus-visible { outline-color: #f2b134; outline-offset: -3px; }
+.pip:focus-visible, .pip.now:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+
+.choices { display: flex; flex-direction: column; gap: 10px; }
+.choices.row { flex-direction: row; flex-wrap: wrap; }
+.choices.row .btn { flex: 1 1 5rem; }
+
+.say { border-radius: 14px; padding: 12px 14px; }
+/* An empty message box stays on the page at zero height, so a screen reader is already
+   listening when text arrives. The negative margin cancels the gap it would add. */
+.say:empty { padding: 0; margin-top: -14px; }
+.say b { display: block; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2px; }
+.say.good { background: var(--good-soft); }
+.say.good b { color: var(--good); }
+.say.bad { background: var(--bad-soft); }
+.say.bad b { color: var(--bad); }
+.say.note { background: var(--blue-soft); }
+.say.note b { color: var(--muted); }
+
+.results { display: flex; flex-direction: column; gap: 8px; }
+.results:empty { margin-top: -14px; }
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  min-width: 0;
+}
+.result code { font: 600 0.92rem/1.4 var(--font-code); overflow-wrap: anywhere; }
+.result .tag, .check .tag { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.result.ok, .check.ok { background: var(--good-soft); }
+.result.ok .tag, .check.ok .tag { color: var(--good); }
+.result.no, .check.no { background: var(--bad-soft); }
+.result.no .tag, .check.no .tag { color: var(--bad); }
+.check { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; font-size: 0.95rem; }
+.check.open { background: var(--blue-soft); }
+.check.open .tag { color: var(--muted); }
+.check .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.check .what small { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.asked { font: 400 0.85rem/1.5 var(--font-code); color: var(--muted); overflow-wrap: anywhere; }
+.asked:empty { display: none; }
+.aside { font-size: 0.9rem; color: var(--muted); }
+
+.cells { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cells .label { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); min-width: 3.2rem; }
+.cell {
+  min-width: 50px;
+  height: 50px;
+  padding-inline: 8px;
+  border-radius: 12px;
+  background: var(--blue-soft);
+  display: grid;
+  place-items: center;
+  font: 600 1.15rem var(--font-code);
+  font-variant-numeric: tabular-nums;
+}
+.cell.now { outline: 3px solid var(--gold); }
+.cell.seen { opacity: 0.55; }
+.cell.best { background: var(--code-bg); color: var(--code-fg); }
+
+.dial { display: grid; grid-template-columns: 3.4rem 1fr; align-items: center; gap: 12px; }
+.dial input[type="range"] { width: 100%; height: 44px; accent-color: var(--blue); margin: 0; }
+.ends { display: flex; justify-content: space-between; font: 600 0.78rem var(--font-code); color: var(--muted); }
+.tries { display: flex; flex-wrap: wrap; gap: 6px; }
+.tries:empty { display: none; }
+.chip { font: 600 0.82rem var(--font-code); padding: 4px 8px; border-radius: 8px; background: var(--blue-soft); }
+.chip.no { background: var(--bad-soft); color: var(--bad); }
+
+.kit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kit .btn { min-width: 0; overflow-wrap: anywhere; padding-inline: 6px; font-size: 0.9rem; }
+
+/* When the page scrolls to the buttons, leave a little room under them. */
+.nav { display: flex; gap: 10px; scroll-margin-bottom: 18px; }
+.nav .btn { flex: 1; }
+.nav .btn.back { flex: 0 0 auto; }
+.steps { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 8px; }
+.foot { margin: 0; text-align: center; font-size: 0.85rem; color: var(--muted); text-wrap: pretty; }
+.link {
+  display: block;
+  margin: 4px auto 0;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: var(--blue-strong);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* On a narrow phone the longest code line needs a slightly smaller size to keep its margin. */
+@media (max-width: 374px) {
+  .code { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pip, .btn, .line { transition: background-color 0.15s ease, border-color 0.15s ease; }
+}
+</style>
+
+</head>
+<body>
+<main class="lesson">
+  <header class="top">
+    <h1>The agent says it works</h1>
+    <div class="meter">
+      <div class="pips" id="pips" role="group" aria-label="Steps. Tap a bar to jump to that step."></div>
+      <span class="count" id="count">Step 1 of 8</span>
+    </div>
+  </header>
+
+  <section class="card" id="lesson">
+    <h2 id="title" tabindex="-1">The handoff</h2>
+    <div class="stage" id="stage"></div>
+    <div class="say" id="say" role="status" aria-live="polite"></div>
+    <div class="nav" id="nav">
+      <button class="btn back" id="back" type="button">Back</button>
+      <button class="btn primary" id="next" type="button" disabled>Continue</button>
+    </div>
+  </section>
+
+  <section class="card" id="selfcard" hidden>
+    <h2 id="selftitle" tabindex="-1">How this page checks itself</h2>
+    <div class="stage" id="selfstage"></div>
+    <p class="aside">The script that runs this code in real Python is <a href="https://github.com/percycodesiOS/cs-lesson-samples/blob/main/checks/check-agent-says-it-works.py">in the repository</a>.</p>
+    <div class="nav">
+      <button class="btn primary" id="selfback" type="button">Back to the lesson</button>
+    </div>
+  </section>
+
+  <p class="foot">Sample lesson by Ken Macek, built with AI coding agents. The agent in the story is made up. The Python shown is simulated in your browser.
+    <button class="link" id="selftest" type="button">For reviewers: how this page checks itself</button>
+    <a class="link" href="../">Both sample lessons</a>
+  </p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------- the Python on screen ---------- */
+  const CODE_V1 = [
+    "def biggest(nums):",
+    "    best = 0",
+    "    for n in nums:",
+    "        if n > best:",
+    "            best = n",
+    "    return best"
+  ];
+  const CODE_V2 = CODE_V1.slice();
+  CODE_V2[1] = "    best = nums[0]";
+  const CODE_AVG = [
+    "def average(nums):",
+    "    total = 0",
+    "    for n in nums:",
+    "        total = total + n",
+    "    return total / len(nums)"
+  ];
+  const AGENT_TEST = [3, 9, 4];
+  /* Used when a later step is opened before the learner has broken anything. */
+  const SPARE_LIST = [-5, -2, -8];
+
+  /* ---------- a stand-in for Python: only the pieces this lesson uses ---------- */
+  const pyError = (text) => ({ py: text });
+  /* nums[i]. Python stops with an error when the list has no such place. */
+  const at = (list, i) => {
+    if (i < 0 || i >= list.length) throw pyError("IndexError: list index out of range");
+    return list[i];
+  };
+  /* a / b. Python 3 always answers with a decimal number, and stops with an error when b is 0. */
+  const divide = (a, b) => {
+    if (b === 0) throw pyError("ZeroDivisionError: division by zero");
+    return { decimal: a / b };
+  };
+  /* The loop on screen. start is the first value of best. orEqual swaps > for >=.
+     When seen is a list, the question line 4 asks on each trip is written into it. */
+  const loop = (nums, start, orEqual, seen) => {
+    let best = start;
+    for (const n of nums) {
+      const yes = orEqual ? n >= best : n > best;
+      if (seen) seen.push(n + " > " + best + "? " + (yes ? "yes" : "no"));
+      if (yes) best = n;
+    }
+    return best;
+  };
+  const FN = {
+    v1: (nums) => loop(nums, 0, false),
+    minus999: (nums) => loop(nums, -999, false),
+    orEqual: (nums) => loop(nums, 0, true),
+    v2: (nums) => loop(nums, at(nums, 0), false),
+    average: (nums) => {
+      let total = 0;
+      for (const n of nums) total = total + n;
+      return divide(total, nums.length);
+    }
+  };
+  /* The text Python would print for a value. */
+  const printed = (value) => {
+    if (value === null) return "None";
+    if (typeof value === "object") return Number.isInteger(value.decimal) ? value.decimal.toFixed(1) : String(value.decimal);
+    return String(value);
+  };
+  /* What comes back from fn(arg): the printed value, or the error it stops with. */
+  const outcome = (fn, arg) => {
+    try { return printed(fn(arg)); }
+    catch (e) { if (e && e.py) return e.py; throw e; }
+  };
+  const stopped = (text) => text.indexOf("Error: ") > 0;
+  const show = (list) => "[" + list.join(", ") + "]";
+
+  /* What real Python 3 prints for each call this lesson shows. A separate script runs
+     these in real Python and compares. The self-test checks that the stand-in above
+     gives the same answers, and every result on screen comes from that stand-in. */
+  const PYTHON_SAYS = [
+    ["v1", [3, 9, 4], "9"],
+    ["v1", [-5, -2, -8], "0"],
+    ["v1", [0, -3, -4], "0"],
+    ["minus999", [-5000, -2000], "-999"],
+    ["orEqual", [-5, -2, -8], "0"],
+    ["v2", [3, 9, 4], "9"],
+    ["v2", [-5, -2, -8], "-2"],
+    ["v2", [0, 0], "0"],
+    ["v2", [], "IndexError: list index out of range"],
+    ["average", [2, 4, 6], "4.0"],
+    ["average", [1, 2, 3], "2.0"],
+    ["average", [-2, -4, -6], "-4.0"],
+    ["average", [4, 4, 4], "4.0"],
+    ["average", [], "ZeroDivisionError: division by zero"]
+  ];
+
+  /* What line 4 asked on each trip, with the real numbers. It comes out of the same
+     loop that gives every result, so the two cannot disagree. */
+  const asked = (list) => {
+    const parts = [];
+    const best = loop(list, 0, false, parts);
+    return "Line 4 asked: " + parts.join(". ") + ". So best ended at " + best + ".";
+  };
+
+  /* Step 7: the rule, the test cards, and four wrong versions. All four pass the agent's test. */
+  const RULE = (nums) => (nums.length ? Math.max(...nums) : null);
+  const CARDS = [[1, 2, 3], [-8, -2, -5], [7], [10, 2, 8], [], [5, 5], [3, 9, 4], [0, 0]];
+  const WRONG = [
+    {
+      is: "It starts by assuming the biggest is 0.",
+      run: (n) => (n.length ? loop(n, 0, false) : null),
+      ask: "One wrong version starts by assuming the biggest is 0. What kind of list would show that?"
+    },
+    {
+      is: "It starts with the first number, then checks every number except the last.",
+      run: (n) => (n.length ? loop(n.slice(0, -1), n[0], false) : null),
+      ask: "One wrong version starts with the first number, then checks every number except the last. Where would the biggest number have to be for that to matter?"
+    },
+    {
+      is: "It starts with the last number, then checks every number except the first.",
+      run: (n) => (n.length ? loop(n.slice(1), n[n.length - 1], false) : null),
+      ask: "One wrong version starts with the last number, then checks every number except the first. Where would the biggest number have to be for that to matter?"
+    },
+    {
+      is: "It has no plan for a list with nothing in it.",
+      run: FN.v2,
+      ask: "One wrong version works for every list that has a number in it. What is left?"
+    }
+  ];
+  /* For each card, which of the four wrong versions it catches, as real Python reports it. 1 means caught. */
+  const PYTHON_CATCHES = ["0100", "1000", "0000", "0010", "0001", "0000", "0000", "0000"];
+  const catches = (card) => WRONG.map((w) => outcome(w.run, card) !== outcome(RULE, card));
+  const AGENT_CARD = CARDS.findIndex((card) => show(card) === show(AGENT_TEST));
+
+  /* ---------- small DOM helpers ---------- */
+  const $ = (id) => document.getElementById(id);
+  const h = (tag, props, kids) => {
+    const node = document.createElement(tag);
+    if (props) {
+      for (const key of Object.keys(props)) {
+        if (key === "class") node.className = props[key];
+        else if (key === "text") node.textContent = props[key];
+        else if (key === "hidden") node.hidden = props[key];
+        else node.setAttribute(key, props[key]);
+      }
+    }
+    for (const kid of kids || []) node.append(kid);
+    return node;
+  };
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  /* Text with `backticks` becomes text with inline code. */
+  const rich = (text) => {
+    const p = document.createElement("p");
+    p.innerHTML = esc(text).replace(/`([^`]+)`/g, '<code class="ic">$1</code>');
+    return p;
+  };
+  const tint = (line) => esc(line)
+    .replace(/\b(def|for|in|if|return)\b/g, '<span class="kw">$1</span>')
+    .replace(/(^|[^\w])(-?\d+)(?!\w)/g, '$1<span class="num">$2</span>');
+
+  const codeBlock = (lines, opts) => {
+    const o = opts || {};
+    const pre = h("div", { class: "code", role: "group", "aria-label": o.label || "Python code" });
+    lines.forEach((line, i) => {
+      const n = i + 1;
+      const row = h(o.onTap ? "button" : "div", { class: "line" + ((o.mark || []).includes(n) ? " mark" : "") });
+      if (o.onTap) { row.type = "button"; row.setAttribute("aria-label", "Line " + n + ": " + line.trim()); }
+      const num = h("span", { class: "ln", text: String(n) });
+      const body = document.createElement("span");
+      body.innerHTML = tint(line);
+      row.append(num, body);
+      if (o.onTap) row.addEventListener("click", () => o.onTap(n, row));
+      pre.append(row);
+    });
+    return pre;
+  };
+
+  const button = (label, cls, onClick) => {
+    const b = h("button", { class: "btn" + (cls ? " " + cls : ""), text: label });
+    b.type = "button";
+    if (onClick) b.addEventListener("click", () => onClick(b));
+    return b;
+  };
+  /* A choice that changes one line of code: a small caption over the new line. */
+  const offer = (cap, code, onClick) => {
+    const b = h("button", { class: "btn offer" }, [h("span", { class: "cap", text: cap }), h("code", { text: code })]);
+    b.type = "button";
+    b.addEventListener("click", () => onClick(b));
+    return b;
+  };
+  const result = (call, out, kind, tag) => h("div", { class: "result " + kind }, [
+    h("code", { text: call }),
+    h("code", { text: out }),
+    h("span", { class: "tag", text: tag })
+  ]);
+  /* One line of output: the call, what came back, and whether that is right. */
+  const callRow = (fn, name, list, right) => {
+    const got = outcome(fn, list);
+    const crash = stopped(got);
+    const ok = !crash && (right === undefined || got === right);
+    return result(name + "(" + show(list) + ")", crash ? got : "returned " + got, ok ? "ok" : "no", crash ? "Crash" : ok ? "Correct" : "Wrong");
+  };
+  /* A row with a tag on the right: used for the test kit and the self-test. */
+  const verdict = (kind, main, sub, tag) => {
+    const what = h("span", { class: "what" }, [h("span", { text: main })]);
+    if (sub) what.append(h("small", { text: sub }));
+    return h("div", { class: "check " + kind }, [what, h("span", { class: "tag", text: tag })]);
+  };
+  const quote = (who, words) => {
+    const q = h("p", { class: "quote" });
+    q.append(h("small", { text: who }), document.createTextNode(words));
+    return q;
+  };
+  const calm = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const bring = (el) => el.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
+  /* Something new just appeared lower down: move there, by scroll and by keyboard focus. */
+  const reveal = (el) => {
+    const first = el.querySelector("button:not([disabled])");
+    if (first) first.focus({ preventScroll: true });
+    bring(el);
+  };
+
+  /* ---------- lesson state ---------- */
+  const state = { i: 0, done: [], first: null, broke: null };
+  const TOTAL = 8;
+
+  const say = (kind, text) => {
+    const box = $("say");
+    box.className = "say " + kind;
+    box.textContent = "";
+    box.append(h("b", { text: kind === "good" ? "Right" : kind === "bad" ? "Not yet" : "Note" }), document.createTextNode(text));
+    /* On a phone the feedback can land below the screen. Bring it into view. */
+    bring(box);
+  };
+  const hush = () => { const box = $("say"); box.textContent = ""; box.className = "say"; };
+  const solve = () => {
+    if (!state.done.includes(state.i)) state.done.push(state.i);
+    $("next").disabled = false;
+    paintMeter();
+    /* Continue has just come alive. Make sure it is on the screen, under the feedback. */
+    bring($("nav"));
+  };
+
+  /* ---------- the eight steps ---------- */
+  const TURNS = [
+    { n: 3, before: 0, after: 3, opts: [0, 3, 9], wrong: {
+      0: "Line 4 asks: is 3 greater than 0? If yes, line 5 runs. What does line 5 do to best?",
+      9: "It has not seen 9 yet. Which number is n right now?" } },
+    { n: 9, before: 3, after: 9, opts: [3, 9, 12], wrong: {
+      3: "Line 4 asks: is 9 greater than 3? If yes, line 5 runs. What does line 5 do to best?",
+      12: "It does not add. What does line 5 put into best?" } },
+    { n: 4, before: 9, after: 9, opts: [4, 9, 13], wrong: {
+      4: "Line 4 asks: is 4 greater than 9? If the answer is no, does line 5 run?",
+      13: "It does not add. Does line 5 run when n is not greater?" } }
+  ];
+
+  const steps = [
+    {
+      title: "The handoff",
+      build(stage) {
+        stage.append(
+          rich("You asked an AI agent for a function that finds the biggest number in a list. It wrote this."),
+          codeBlock(CODE_V1),
+          quote("The agent", "Done. I tested it with " + show(AGENT_TEST) + " and it returns " + outcome(FN.v1, AGENT_TEST) + ".")
+        );
+        const out = h("div", { class: "results", role: "status" });
+        const ask = h("div", { class: "stage", hidden: true });
+        const run = button("Run the agent's test", "primary", () => {
+          run.disabled = true;
+          out.append(callRow(FN.v1, "biggest", AGENT_TEST, "9"));
+          ask.hidden = false;
+          reveal(ask);
+        });
+        const pick = (choice, words) => (b) => {
+          state.first = choice;
+          ask.querySelectorAll(".btn").forEach((x) => x.classList.remove("picked"));
+          b.classList.add("picked");
+          say("note", words);
+          solve();
+        };
+        ask.append(
+          rich("One green check. Would you ship it?"),
+          h("div", { class: "choices row", role: "group", "aria-label": "One green check. Would you ship it?" }, [
+            button("Ship it", "", pick("ship", "Hold that thought. Let's find out how much one test can tell you.")),
+            button("Not yet", "", pick("wait", "Good instinct. One test tells you about one list. Let's find out what it leaves open."))
+          ])
+        );
+        stage.append(run, out, ask);
+      }
+    },
+    {
+      title: "Read it before you trust it",
+      build(stage) {
+        let t = 0;
+        const numCells = AGENT_TEST.map((v) => h("span", { class: "cell", text: String(v) }));
+        const bestCell = h("span", { class: "cell best", text: "0" });
+        const prompt = rich("");
+        prompt.setAttribute("aria-live", "polite");
+        const opts = h("div", { class: "choices row", role: "group", "aria-label": "The value of best after this turn" });
+        const paint = () => {
+          numCells.forEach((c, k) => { c.className = "cell" + (k === t ? " now" : k < t ? " seen" : ""); });
+          if (t >= TURNS.length) {
+            prompt.textContent = "The loop is done. It returns 9.";
+            opts.textContent = "";
+            say("good", "It keeps the biggest number it has seen so far. That is all line 4 and line 5 do.");
+            solve();
+            $("next").focus({ preventScroll: true });
+            return;
+          }
+          const turn = TURNS[t];
+          prompt.innerHTML = "Now <code class=\"ic\">n</code> is " + turn.n + " and <code class=\"ic\">best</code> is " + turn.before + ". After this turn, <code class=\"ic\">best</code> is:";
+          opts.textContent = "";
+          turn.opts.forEach((v) => {
+            opts.append(button(String(v), "mono", (b) => {
+              if (v === turn.after) {
+                bestCell.textContent = String(v);
+                t += 1;
+                hush();
+                paint();
+                const first = opts.querySelector("button");
+                if (first) first.focus({ preventScroll: true });
+              } else {
+                b.classList.add("wrong");
+                say("bad", turn.wrong[v]);
+              }
+            }));
+          });
+        };
+        stage.append(
+          rich("Step through the agent's own test, one number at a time. Predict `best` after each turn."),
+          codeBlock(CODE_V1, { mark: [4, 5] }),
+          h("div", { class: "cells" }, [h("span", { class: "label", text: "nums" })].concat(numCells)),
+          h("div", { class: "cells" }, [h("span", { class: "label", text: "best" }), bestCell]),
+          prompt,
+          opts
+        );
+        paint();
+      }
+    },
+    {
+      title: "Break it",
+      build(stage) {
+        const vals = AGENT_TEST.slice();
+        let tries = 0;
+        let broken = false;
+        const out = h("div", { class: "results", role: "status" });
+        const trace = h("p", { class: "asked" });
+        const log = h("div", { class: "tries", "aria-label": "Lists you have tried" });
+        const names = ["First number", "Second number", "Third number"];
+        const dials = vals.map((v, k) => {
+          const cell = h("span", { class: "cell", text: String(v) });
+          const input = h("input", { type: "range", min: "-9", max: "9", step: "1", value: String(v), id: "dial" + k, "aria-label": names[k] });
+          input.addEventListener("input", () => { vals[k] = Number(input.value); cell.textContent = String(vals[k]); });
+          return h("div", { class: "dial" }, [cell, h("div", null, [input, h("div", { class: "ends" }, [h("span", { text: "-9" }), h("span", { text: "0" }), h("span", { text: "9" })])])]);
+        });
+        const run = button("Run it", "primary", () => {
+          const list = vals.slice();
+          const right = String(Math.max(...list));
+          const got = outcome(FN.v1, list);
+          tries += 1;
+          out.textContent = "";
+          out.append(callRow(FN.v1, "biggest", list, right));
+          trace.textContent = asked(list);
+          log.append(h("span", { class: "chip" + (got === right ? "" : " no"), text: show(list) }));
+          if (got !== right) {
+            state.broke = list;
+            if (broken) say("good", "That one breaks it too. The real biggest is " + right + ", and it returned " + got + ".");
+            else say("good", "Found in " + tries + (tries === 1 ? " run." : " runs.") + " The real biggest is " + right + ", and it returned " + got + ". And " + got + " is not even in your list.");
+            broken = true;
+            solve();
+          } else if (broken) {
+            say("note", "That list is fine. You already have one that breaks it.");
+          } else if (got === "0") {
+            say("note", "Close. Every check said no, and 0 was still the right answer, because 0 is in your list. What if it were not?");
+          } else if (tries >= 7) {
+            say("note", "Correct again. Every list you have tried has a number that is 0 or more. Does a list have to?");
+          } else if (tries >= 5) {
+            say("note", "Correct again. Look at the checks under the result. For best to change, one of them must say yes. What would it take for every check to say no?");
+          } else if (tries >= 3) {
+            say("note", "Correct again. Before the loop has seen any number, what does the code already believe?");
+          } else {
+            say("note", "Correct. That list does not break it. Try a different kind of list.");
+          }
+        });
+        stage.append(
+          rich("Your turn. Build a list that makes it give the wrong answer. Slide the three numbers, then run it."),
+          codeBlock(CODE_V1)
+        );
+        dials.forEach((d) => stage.append(d));
+        stage.append(run, out, trace, log);
+      }
+    },
+    {
+      title: "Find the line",
+      build(stage) {
+        const list = state.broke || SPARE_LIST;
+        const why = {
+          1: "That line only names the function. It does not set or compare anything. Which lines do?",
+          3: "The loop visited every number, as it should. What was best when the loop began?",
+          4: "That comparison did its job. It compared each number to 0, and none was greater. Why was it comparing to 0?",
+          5: "This line never ran for this list. Why not?",
+          6: "It returned what it had. Where did that value come from?"
+        };
+        let found = false;
+        stage.append(
+          rich("`biggest(" + show(list) + ")` returned " + outcome(FN.v1, list) + ". Which line made that happen? Tap it."),
+          codeBlock(CODE_V1, {
+            label: "Python code. Tap the line that caused the wrong answer.",
+            onTap(n, row) {
+              if (found) return;
+              if (n === 2) {
+                found = true;
+                row.classList.add("hit");
+                say("good", "Line 2 guesses that the biggest number is at least 0. Nobody told it that. The agent's test never checked.");
+                solve();
+              } else {
+                row.classList.add("miss");
+                say("bad", why[n]);
+              }
+            }
+          })
+        );
+      }
+    },
+    {
+      title: "Fix it",
+      build(stage) {
+        const list = state.broke || SPARE_LIST;
+        const out = h("div", { class: "results", role: "status" });
+        const code = codeBlock(CODE_V1, { mark: [2] });
+        let fixed = false;
+        const wrong = (words) => (b) => { if (fixed) return; b.classList.add("wrong"); say("bad", words); };
+        const opts = h("div", { class: "choices", role: "group", "aria-label": "Three changes the agent might offer" }, [
+          offer("Change line 2 to", "best = -999", wrong("Now biggest([-5000, -2000]) returns " + outcome(FN.minus999, [-5000, -2000]) + ". You moved the bug. You did not remove it. Which change does not need a guessed number?")),
+          offer("Change line 4 to", "if n >= best:", wrong("It still starts at 0, and no number in " + show(list) + " is 0 or more. It still returns " + outcome(FN.orEqual, list) + ". Which line holds the 0?")),
+          offer("Change line 2 to", "best = nums[0]", (b) => {
+            if (fixed) return;
+            fixed = true;
+            b.classList.add("right");
+            code.replaceWith(codeBlock(CODE_V2, { mark: [2] }));
+            out.append(
+              callRow(FN.v2, "biggest", AGENT_TEST, "9"),
+              callRow(FN.v2, "biggest", list, String(Math.max(...list)))
+            );
+            say("good", "Start with a number that is really in the list. Now \"best is the biggest number seen so far\" is true from the first step, with no guess.");
+            solve();
+          })
+        ]);
+        stage.append(
+          rich("`biggest(" + show(list) + ")` returns " + outcome(FN.v1, list) + ". The real biggest is " + Math.max(...list) + "."),
+          rich("Here are three changes the agent might offer. Pick the one that removes the bug. `nums[0]` means the first number in the list."),
+          code,
+          opts,
+          out
+        );
+      }
+    },
+    {
+      title: "The list with nothing in it",
+      build(stage) {
+        const out = h("div", { class: "results", role: "status" });
+        const ask = h("div", { class: "stage", hidden: true });
+        const run = button("Run biggest([])", "primary", () => {
+          run.disabled = true;
+          out.append(callRow(FN.v2, "biggest", []));
+          ask.hidden = false;
+          reveal(ask);
+        });
+        const close = " Reading the code will not settle it. Someone has to decide. If you do not, the code decides for you without saying so.";
+        const choose = (words) => (b) => {
+          ask.querySelectorAll(".btn").forEach((x) => x.classList.remove("picked"));
+          b.classList.add("picked");
+          say("note", words + close);
+          solve();
+        };
+        ask.append(
+          rich("The fix has a gap of its own. What should `biggest([])` do?"),
+          h("div", { class: "choices", role: "group", "aria-label": "What should biggest do with an empty list?" }, [
+            button("Return None (Python's word for no value)", "", choose("A fair choice. Then every piece of code that uses biggest has to remember to check for None.")),
+            button("Stop with a clear error", "", choose("A fair choice. It already stops, but IndexError does not say why. A clear error would say the list was empty.")),
+            button("Return 0", "", choose("Careful. 0 is also a real answer: biggest([0, 0]) is " + outcome(FN.v2, [0, 0]) + ". Whoever gets 0 back could not tell an empty list from a list whose biggest number is 0."))
+          ])
+        );
+        stage.append(
+          rich("The fix reads the first number in the list. What if there is no first number?"),
+          codeBlock(CODE_V2, { mark: [2] }),
+          run, out, ask
+        );
+      }
+    },
+    {
+      title: "Pack a test kit",
+      build(stage) {
+        const picked = new Set();
+        let passed = false;
+        const board = h("div", { class: "results" });
+        const check = button("Pick 4 more", "primary", () => {
+          const kit = [...picked].sort((a, b) => a - b);
+          /* For each wrong version, the first test in the kit that catches it, if any. */
+          const by = WRONG.map((w, v) => kit.find((k) => catches(CARDS[k])[v]));
+          const n = by.filter((k) => k !== undefined).length;
+          board.textContent = "";
+          WRONG.forEach((w, v) => {
+            board.append(by[v] !== undefined
+              ? verdict("ok", w.is, "Caught by " + show(CARDS[by[v]]), "Caught")
+              : verdict("open", "Wrong version " + (v + 1), "It got past all four of your tests.", "Missed"));
+          });
+          const idle = kit.filter((k) => !catches(CARDS[k]).some(Boolean));
+          if (idle.length) {
+            board.append(h("p", { class: "aside", text: "Caught nothing: " + idle.map((k) => show(CARDS[k])).join(", ")
+              + ". All four wrong versions get " + (idle.length === 1 ? "that list" : "those lists") + " right."
+              + (idle.includes(AGENT_CARD) ? " " + show(AGENT_TEST) + " is the agent's own test." : "") }));
+          }
+          if (n === WRONG.length) {
+            passed = true;
+            check.disabled = true;
+            say("good", "All four caught. Each test in your kit caught a wrong version the other three missed. Your tests are the evidence now, not the agent's sentence.");
+            solve();
+            /* The button that was just pressed is now off, so hand the keyboard to Continue. */
+            $("next").focus({ preventScroll: true });
+          } else {
+            say("bad", "Caught " + n + " of 4. " + WRONG[by.indexOf(undefined)].ask);
+          }
+        });
+        check.disabled = true;
+        const grid = h("div", { class: "kit", role: "group", "aria-label": "Tests you can pack" });
+        CARDS.forEach((list, k) => {
+          const b = button(show(list), "mono", () => {
+            if (passed) return;
+            if (picked.has(k)) picked.delete(k);
+            else if (picked.size < 4) picked.add(k);
+            else { say("note", "You can keep four. Tap one of your picks to drop it first."); return; }
+            hush();
+            board.textContent = "";
+            b.classList.toggle("picked", picked.has(k));
+            b.setAttribute("aria-pressed", picked.has(k) ? "true" : "false");
+            check.disabled = picked.size !== 4;
+            check.textContent = picked.size === 4 ? "Run my kit" : "Pick " + (4 - picked.size) + " more";
+          });
+          b.setAttribute("aria-pressed", "false");
+          if (!list.length) b.setAttribute("aria-label", "[] (the empty list)");
+          grid.append(b);
+        });
+        stage.append(
+          rich("Four wrong versions of `biggest` are hidden here. All four pass the agent's test, `" + show(AGENT_TEST) + "`. Pack four tests that catch every one."),
+          quote("The rule your team picked", "Return the biggest number in the list. For an empty list, return None (no value)."),
+          grid,
+          check,
+          board
+        );
+      }
+    },
+    {
+      title: "New function, same habit",
+      build(stage) {
+        let found = false;
+        let broke = false;
+        const out = h("div", { class: "results", role: "status" });
+        const part2 = h("div", { class: "stage", hidden: true });
+        const why = {
+          1: "That line only names the function. Nothing can go wrong there. Which lines do the arithmetic?",
+          2: "A fair suspect. Line 2 was the trouble in biggest. But a total really does start at 0, whatever is in the list. Which line needs something from the list?",
+          3: "This line visits each number. It is fine with any list, long or short. Which line is not?",
+          4: "Adding a number to the total works for any number. Which line is doing something riskier?"
+        };
+        const miss = (list, words) => (b) => {
+          if (broke) return;
+          b.classList.add("wrong");
+          say("bad", "That returns " + outcome(FN.average, list) + ". Correct. " + words);
+        };
+        const empty = button("[]", "mono", (b) => {
+          if (broke) return;
+          broke = true;
+          b.classList.add("right");
+          out.append(callRow(FN.average, "average", []));
+          say("good", "An empty list has 0 numbers, and Python will not divide by 0. Same trouble as before: the code leaned on something no test had checked.");
+          solve();
+        });
+        empty.setAttribute("aria-label", "[] (the empty list)");
+        const lists = h("div", { class: "kit", role: "group", "aria-label": "Which list would put line 5 to the test?" }, [
+          button("[1, 2, 3]", "mono", miss([1, 2, 3], "It has three numbers, just like the agent's test. What count would give line 5 trouble?")),
+          button("[-2, -4, -6]", "mono", miss([-2, -4, -6], "Negatives broke biggest, but line 5 does not care about the sign. What count would give line 5 trouble?")),
+          empty,
+          button("[4, 4, 4]", "mono", miss([4, 4, 4], "Three numbers again. What count would give line 5 trouble?"))
+        ]);
+        part2.append(rich("Which list would put line 5 to the test?"), lists, out);
+        stage.append(
+          rich("The agent hands you a new function."),
+          quote("The agent", "Done. I tested it with [2, 4, 6] and it returns " + outcome(FN.average, [2, 4, 6]) + "."),
+          rich("Before you run anything: one line here leans on something that test never checked. Tap it. `len(nums)` means how many numbers are in the list."),
+          codeBlock(CODE_AVG, {
+            label: "Python code. Tap the line that leans on something the agent's test never checked.",
+            onTap(n, row) {
+              if (found) return;
+              if (n === 5) {
+                found = true;
+                row.classList.add("hit");
+                part2.hidden = false;
+                reveal(part2);
+                /* Last, so the scroll ends with this message on the screen. */
+                say("good", "Line 5 divides by how many numbers the list has. The agent's test had three.");
+              } else {
+                row.classList.add("miss");
+                say("bad", why[n]);
+              }
+            }
+          }),
+          part2
+        );
+      }
+    }
+  ];
+
+  /* ---------- the closing screen ---------- */
+  const wrap = (stage) => {
+    const opener = state.first === "ship"
+      ? "At the start, one green check looked like enough to ship. Now you have seen what that check left open."
+      : state.first === "wait"
+        ? "At the start, one green check was not enough for you. Now you have seen why."
+        : "This lesson started with one green check. Now you have seen what one check leaves open.";
+    stage.append(
+      rich(opener),
+      h("ol", { class: "steps" }, [
+        h("li", { text: "Read the code and ask what it leans on." }),
+        h("li", { text: "Try the kinds of list nobody tried: all negatives, nothing at all, the biggest number first, the biggest number last." }),
+        h("li", { text: "Decide what should happen for the odd lists, like the empty one. That part is yours." })
+      ]),
+      rich("An agent can hand you code that looks finished and a sentence that sounds sure. A passing test is evidence only for the lists it touched. Reading the code tells you which other lists are the same kind, and which are not.")
+    );
+  };
+
+  /* ---------- how this page checks itself ---------- */
+  const buildSelf = () => {
+    const span = [];
+    for (let v = -9; v <= 9; v += 1) span.push(v);
+    let lists = 0;
+    let onlyNegativesFail = true;
+    let wrongIsZero = true;
+    let fixRight = true;
+    let orEqualStillZero = true;
+    for (const a of span) for (const b of span) for (const c of span) {
+      const l = [a, b, c];
+      const allNeg = a < 0 && b < 0 && c < 0;
+      const right = String(Math.max(a, b, c));
+      const got = outcome(FN.v1, l);
+      lists += 1;
+      if ((got !== right) !== allNeg) onlyNegativesFail = false;
+      if (got !== right && got !== "0") wrongIsZero = false;
+      if (outcome(FN.v2, l) !== right) fixRight = false;
+      if (allNeg && outcome(FN.orEqual, l) !== "0") orEqualStillZero = false;
+    }
+    const tableHits = PYTHON_SAYS.filter((row) => outcome(FN[row[0]], row[1]) === row[2]).length;
+    let best = 0;
+    const traceOk = TURNS.every((turn) => {
+      const okBefore = best === turn.before;
+      if (turn.n > best) best = turn.n;
+      return okBefore && best === turn.after && turn.opts.includes(turn.after) && turn.opts.every((v) => v === turn.after || typeof turn.wrong[v] === "string");
+    });
+    const passAgent = WRONG.every((w) => outcome(w.run, AGENT_TEST) === "9");
+    const matrixOk = CARDS.every((card, k) => catches(card).map((hit) => (hit ? "1" : "0")).join("") === PYTHON_CATCHES[k]);
+    const winners = [];
+    let kits = 0;
+    for (let a = 0; a < 8; a += 1) for (let b = a + 1; b < 8; b += 1) for (let c = b + 1; c < 8; c += 1) for (let d = c + 1; d < 8; d += 1) {
+      const kit = [a, b, c, d];
+      kits += 1;
+      if (WRONG.every((w, v) => kit.some((k) => catches(CARDS[k])[v]))) winners.push(kit);
+    }
+    const eachNeeded = winners.length === 1 && winners[0].every((k) =>
+      catches(CARDS[k]).some((hit, v) => hit && winners[0].every((other) => other === k || !catches(CARDS[other])[v])));
+    const checks = [
+      ["The stand-in gives what real Python prints for all " + PYTHON_SAYS.length + " calls in its table", tableHits === PYTHON_SAYS.length],
+      ["Step 2: the three values of best match the loop", traceOk],
+      ["Step 3: the sliders can make 6,859 lists. The first version is wrong exactly when all three numbers are negative, and then it returns 0", lists === 6859 && onlyNegativesFail && wrongIsZero],
+      ["Step 5: with if n >= best, every all-negative list still returns 0", orEqualStillZero],
+      ["Step 5: with best = nums[0], all 6,859 lists come out right", fixRight],
+      ["Step 7: all four wrong versions return 9 for the agent's test, [3, 9, 4]", passAgent],
+      ["Step 7: what each test catches is what real Python reports", matrixOk],
+      ["Step 7: of the 70 possible kits, exactly one catches all four, and each test in it catches a version the other three miss", kits === 70 && eachNeeded]
+    ];
+    const passed = checks.filter((c) => c[1]).length;
+    const stage = $("selfstage");
+    stage.textContent = "";
+    const box = h("div", { class: "results" });
+    checks.forEach((c) => box.append(verdict(c[1] ? "ok" : "no", c[0], "", c[1] ? "Pass" : "Fail")));
+    stage.append(
+      rich(passed + " of " + checks.length + " checks pass."),
+      rich("These checks rerun the JavaScript that stands in for Python on this page. They do not run real Python. A separate script runs the same code in real Python 3 and checks every result and error message this lesson shows."),
+      box
+    );
+  };
+  const openSelf = () => {
+    buildSelf();
+    $("lesson").hidden = true;
+    $("selfcard").hidden = false;
+    $("selftitle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  };
+  const closeSelf = () => {
+    $("selfcard").hidden = true;
+    $("lesson").hidden = false;
+    $("title").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  };
+
+  /* ---------- shell ---------- */
+  const paintMeter = () => {
+    const pips = $("pips");
+    pips.textContent = "";
+    for (let k = 0; k < TOTAL; k += 1) {
+      const done = state.done.includes(k);
+      const here = k === state.i;
+      const pip = h("button", { class: "pip" + (done ? " done" : "") + (here ? " now" : ""), "aria-label": "Go to step " + (k + 1) + (done ? ", done" : "") });
+      pip.type = "button";
+      if (here) pip.setAttribute("aria-current", "step");
+      pip.addEventListener("click", () => { state.i = k; mount(true); });
+      pips.append(pip);
+    }
+    $("count").textContent = state.i >= TOTAL ? "Done" : "Step " + (state.i + 1) + " of " + TOTAL;
+  };
+  const mount = (focus) => {
+    const stage = $("stage");
+    $("selfcard").hidden = true;
+    $("lesson").hidden = false;
+    stage.textContent = "";
+    hush();
+    const atEnd = state.i >= TOTAL;
+    $("title").textContent = atEnd ? "Three things to keep" : steps[state.i].title;
+    if (atEnd) wrap(stage); else steps[state.i].build(stage);
+    $("back").hidden = state.i === 0;
+    $("next").textContent = atEnd ? "Start over" : state.i === TOTAL - 1 ? "Finish" : "Continue";
+    $("next").disabled = atEnd ? false : !state.done.includes(state.i);
+    paintMeter();
+    if (focus) { $("title").focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  };
+  $("next").addEventListener("click", () => {
+    if (state.i >= TOTAL) { state.i = 0; state.done = []; state.first = null; state.broke = null; }
+    else state.i += 1;
+    mount(true);
+  });
+  $("back").addEventListener("click", () => { if (state.i > 0) { state.i -= 1; mount(true); } });
+  $("selftest").addEventListener("click", openSelf);
+  $("selfback").addEventListener("click", closeSelf);
+
+  const start = (saved) => {
+    if (saved && typeof saved.i === "number") {
+      state.i = Math.max(0, Math.min(TOTAL, saved.i));
+      state.done = Array.isArray(saved.done) ? saved.done : [];
+      state.first = saved.first || null;
+      state.broke = Array.isArray(saved.broke) ? saved.broke : null;
+    }
+    mount(false);
+    if (location.hash === "#selftest") openSelf();
+    window.addEventListener("hashchange", () => {
+      if (location.hash === "#selftest") openSelf();
+      else if (!$("selfcard").hidden) closeSelf();
+    });
+  };
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ i: state.i, done: state.done, first: state.first, broke: state.broke }));
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="A short interactive lesson on binary search. Sample lesson by Ken Macek.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e6fd6'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>html{-webkit-text-size-adjust:100%}body{margin:0}.aside a{color:var(--blue-strong);font-weight:700}a:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}</style>
+<title>Find the First Break</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: one narrow column, one step on screen at a time, the action always inside thumb reach. */
+:root {
+  --canvas: #f2f5fa;
+  --surface: #ffffff;
+  --ink: #122649;
+  --muted: #52618a;
+  --blue: #1e86f0;
+  --blue-strong: #0e6fd6;
+  --blue-soft: #e9f2fc;
+  --rule: rgba(18, 38, 73, 0.14);
+  --pip: rgba(18, 38, 73, 0.3);
+  --pip-idle: rgba(18, 38, 73, 0.5);
+  --good: #156f47;
+  --good-soft: #e2f4ea;
+  --bad: #b4392b;
+  --bad-soft: #fbeae6;
+  --gold: #f2b134;
+  --focus: #122649;
+  --btn-bg: #0e6fd6;
+  --btn-fg: #ffffff;
+  --code-bg: #10224a;
+  --code-fg: #e6eeff;
+  --code-dim: #8fa3cf;
+  --code-kw: #8cc4ff;
+  --code-num: #ffd27a;
+  --code-hit: rgba(242, 177, 52, 0.24);
+  --font-display: "Fredoka", "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius: 16px;
+  --radius-lg: 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0b1528;
+    --surface: #13233f;
+    --ink: #e9effc;
+    --muted: #a8b7d6;
+    --blue: #3f9bff;
+    --blue-strong: #8cc4ff;
+    --blue-soft: #1b3157;
+    --rule: rgba(233, 239, 252, 0.18);
+    --pip: rgba(233, 239, 252, 0.3);
+    --pip-idle: rgba(233, 239, 252, 0.45);
+    --good: #6fdcaa;
+    --good-soft: #12372a;
+    --bad: #ff9c8e;
+    --bad-soft: #40201c;
+    --gold: #f2b134;
+    --focus: #f2b134;
+    --btn-bg: #3f9bff;
+    --btn-fg: #06142e;
+    --code-bg: #081226;
+    --code-fg: #e6eeff;
+    --code-dim: #8fa3cf;
+    --code-kw: #8cc4ff;
+    --code-num: #ffd27a;
+    --code-hit: rgba(242, 177, 52, 0.26);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --canvas: #0b1528;
+  --surface: #13233f;
+  --ink: #e9effc;
+  --muted: #a8b7d6;
+  --blue: #3f9bff;
+  --blue-strong: #8cc4ff;
+  --blue-soft: #1b3157;
+  --rule: rgba(233, 239, 252, 0.18);
+  --pip: rgba(233, 239, 252, 0.3);
+  --pip-idle: rgba(233, 239, 252, 0.45);
+  --good: #6fdcaa;
+  --good-soft: #12372a;
+  --bad: #ff9c8e;
+  --bad-soft: #40201c;
+  --gold: #f2b134;
+  --focus: #f2b134;
+  --btn-bg: #3f9bff;
+  --btn-fg: #06142e;
+  --code-bg: #081226;
+  --code-fg: #e6eeff;
+  --code-dim: #8fa3cf;
+  --code-kw: #8cc4ff;
+  --code-num: #ffd27a;
+  --code-hit: rgba(242, 177, 52, 0.26);
+  color-scheme: dark;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 36px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.lesson { max-width: 34rem; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; }
+
+.top { display: flex; flex-direction: column; gap: 10px; }
+.top h1 {
+  margin: 0;
+  font: 600 1.45rem/1.2 var(--font-display);
+  letter-spacing: 0.2px;
+  text-wrap: balance;
+}
+.meter { display: flex; align-items: center; gap: 12px; }
+.pips { display: flex; gap: 7px; flex: 1; min-width: 0; padding: 4px; }
+.pip {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: var(--pip-idle);
+  cursor: pointer;
+}
+.pip::after { content: ""; position: absolute; inset: -18px -3.5px; }
+.pip.done { background: var(--blue); }
+.pip.now { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pip.now:not(.done) { background: var(--gold); }
+.count { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.card h2 { margin: 0; font: 600 1.3rem/1.25 var(--font-display); text-wrap: balance; }
+.card h2:focus { outline: none; }
+.card p { margin: 0; }
+.stage { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.quote {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--blue-soft);
+  font-weight: 700;
+}
+.quote small { display: block; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.ic { font-family: var(--font-code); font-size: 0.92em; background: var(--blue-soft); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+
+.code {
+  margin: 0;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border-radius: 14px;
+  padding: 10px 0;
+  overflow-x: auto;
+  font: 400 15px/1.6 var(--font-code);
+}
+.line {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 1px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: pre;
+}
+.line .ln { color: var(--code-dim); min-width: 1.2em; text-align: right; user-select: none; }
+.line .kw { color: var(--code-kw); }
+.line .num { color: var(--code-num); }
+.line.mark { background: var(--code-hit); }
+button.line { cursor: pointer; padding-block: 10px; }
+button.line:hover { background: rgba(255, 255, 255, 0.08); }
+button.line.miss { background: rgba(255, 120, 100, 0.22); }
+button.line.hit { background: rgba(110, 220, 170, 0.26); }
+/* A tinted line needs a brighter line number: the feedback names lines by number. */
+.line.mark .ln, button.line.miss .ln, button.line.hit .ln { color: #c9d5f0; }
+
+button { font-family: var(--font-body); }
+.btn {
+  min-height: 50px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+.btn.primary { background: var(--btn-bg); color: var(--btn-fg); border-color: transparent; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.picked { border-color: var(--blue); background: var(--blue-soft); }
+.btn.right { border-color: var(--good); background: var(--good-soft); }
+.btn.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.btn.mono { font-family: var(--font-code); font-weight: 600; font-size: 0.95rem; }
+.btn.offer { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.btn.offer .cap { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.btn.offer code { font: 600 1rem/1.4 var(--font-code); }
+:is(button, input):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.code button.line:focus-visible { outline-color: #f2b134; outline-offset: -3px; }
+.pip:focus-visible, .pip.now:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+
+.choices { display: flex; flex-direction: column; gap: 10px; }
+.choices.row { flex-direction: row; flex-wrap: wrap; }
+.choices.row .btn { flex: 1 1 5rem; }
+
+.say { border-radius: 14px; padding: 12px 14px; }
+/* An empty message box stays on the page at zero height, so a screen reader is already
+   listening when text arrives. The negative margin cancels the gap it would add. */
+.say:empty { padding: 0; margin-top: -14px; }
+.say b { display: block; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2px; }
+.say.good { background: var(--good-soft); }
+.say.good b { color: var(--good); }
+.say.bad { background: var(--bad-soft); }
+.say.bad b { color: var(--bad); }
+.say.note { background: var(--blue-soft); }
+.say.note b { color: var(--muted); }
+
+.results { display: flex; flex-direction: column; gap: 8px; }
+.results:empty { margin-top: -14px; }
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  min-width: 0;
+}
+.result code { font: 600 0.92rem/1.4 var(--font-code); overflow-wrap: anywhere; }
+.result .tag, .check .tag { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.result.ok, .check.ok { background: var(--good-soft); }
+.result.ok .tag, .check.ok .tag { color: var(--good); }
+.result.no, .check.no { background: var(--bad-soft); }
+.result.no .tag, .check.no .tag { color: var(--bad); }
+.check { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; font-size: 0.95rem; }
+.check.open { background: var(--blue-soft); }
+.check.open .tag { color: var(--muted); }
+.check .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.check .what small { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.asked { font: 400 0.85rem/1.5 var(--font-code); color: var(--muted); overflow-wrap: anywhere; }
+.asked:empty { display: none; }
+.aside { font-size: 0.9rem; color: var(--muted); }
+
+.cells { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cells .label { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); min-width: 3.2rem; }
+.cell {
+  min-width: 50px;
+  height: 50px;
+  padding-inline: 8px;
+  border-radius: 12px;
+  background: var(--blue-soft);
+  display: grid;
+  place-items: center;
+  font: 600 1.15rem var(--font-code);
+  font-variant-numeric: tabular-nums;
+}
+.cell.now { outline: 3px solid var(--gold); }
+.cell.seen { opacity: 0.55; }
+.cell.best { background: var(--code-bg); color: var(--code-fg); }
+
+.dial { display: grid; grid-template-columns: 3.4rem 1fr; align-items: center; gap: 12px; }
+.dial input[type="range"] { width: 100%; height: 40px; accent-color: var(--blue); margin: 0; }
+.ends { display: flex; justify-content: space-between; font: 600 0.78rem var(--font-code); color: var(--muted); }
+.tries { display: flex; flex-wrap: wrap; gap: 6px; }
+.tries:empty { display: none; }
+.chip { font: 600 0.82rem var(--font-code); padding: 4px 8px; border-radius: 8px; background: var(--blue-soft); }
+.chip.no { background: var(--bad-soft); color: var(--bad); }
+
+.kit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kit .btn { min-width: 0; overflow-wrap: anywhere; padding-inline: 6px; font-size: 0.9rem; }
+
+/* When the page scrolls to the buttons, leave a little room under them. */
+.nav { display: flex; gap: 10px; scroll-margin-bottom: 18px; }
+.nav .btn { flex: 1; }
+.nav .btn.back { flex: 0 0 auto; }
+.steps { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 8px; }
+.foot { margin: 0; text-align: center; font-size: 0.85rem; color: var(--muted); text-wrap: pretty; }
+.link {
+  display: block;
+  margin: 4px auto 0;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: var(--blue-strong);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* On a narrow phone the longest code line needs a slightly smaller size to keep its margin. */
+@media (max-width: 374px) {
+  .code { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pip, .btn, .line { transition: background-color 0.15s ease, border-color 0.15s ease; }
+}
+
+.notes { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 6px; font-size: 0.95rem; }
+.status { font-weight: 700; }
+.status:empty { margin-top: -14px; }
+.stage:empty { display: none; }
+
+.strip { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.slot .mk {
+  width: 100%;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--blue-soft);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  font: 600 0.8rem var(--font-code);
+}
+.slot .mk svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.slot .no { font-size: 0.68rem; font-weight: 800; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.slot.ok .mk { background: var(--good-soft); color: var(--good); }
+.slot.bad .mk { background: var(--bad-soft); color: var(--bad); }
+.slot.dim .mk { opacity: 0.4; }
+.slot.pick .mk { outline: 2px solid var(--ink); }
+.slot.pick .no { color: var(--ink); }
+
+.picker { display: grid; grid-template-columns: 50px minmax(0, 1fr) 50px; align-items: center; gap: 10px; }
+.picker input[type="range"] { width: 100%; height: 44px; accent-color: var(--blue); margin: 0; }
+.btn.nudge { padding: 0; display: grid; place-items: center; }
+.btn.nudge svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.fork { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--blue-soft); font-size: 0.95rem; }
+.fork .side { display: flex; flex-direction: column; gap: 4px; }
+.fork .track { height: 10px; border-radius: 99px; background: var(--pip); }
+.fork .bar { height: 100%; border-radius: 99px; background: var(--blue); }
+
+.trips { margin: 0; padding-left: 1.5rem; display: flex; flex-direction: column; gap: 2px; font: 400 0.85rem/1.5 var(--font-code); color: var(--muted); overflow-wrap: anywhere; }
+.trips:empty { display: none; }
+.result .lab { font-weight: 800; }
+
+.cases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.case { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px; border-radius: 12px; min-width: 0; }
+.case small { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.case b { font: 600 1.15rem/1.3 var(--font-code); }
+.case .tag { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.case.ok { background: var(--good-soft); }
+.case.ok .tag { color: var(--good); }
+.case.no { background: var(--bad-soft); }
+.case.no .tag { color: var(--bad); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot .mk { transition: background-color 0.15s ease, opacity 0.15s ease; }
+  .fork .bar { transition: width 0.15s ease; }
+}
+</style>
+
+</head>
+<body>
+<main class="lesson">
+  <header class="top">
+    <h1>Find the first break</h1>
+    <div class="meter">
+      <div class="pips" id="pips" role="group" aria-label="Steps. Tap a bar to jump to that step."></div>
+      <span class="count" id="count">Step 1 of 8</span>
+    </div>
+  </header>
+
+  <section class="card" id="lesson">
+    <h2 id="title" tabindex="-1">Sixteen saves</h2>
+    <div class="stage" id="stage"></div>
+    <div class="say" id="say" role="status" aria-live="polite"></div>
+    <div class="nav" id="nav">
+      <button class="btn back" id="back" type="button">Back</button>
+      <button class="btn primary" id="next" type="button" disabled>Continue</button>
+    </div>
+  </section>
+
+  <section class="card" id="selfcard" hidden>
+    <h2 id="selftitle" tabindex="-1">How this page checks itself</h2>
+    <div class="stage" id="selfstage"></div>
+    <p class="aside">The script that runs this code in real Python is <a href="https://github.com/percycodesiOS/cs-lesson-samples/blob/main/checks/check-find-the-first-break.py">in the repository</a>.</p>
+    <div class="nav">
+      <button class="btn primary" id="selfback" type="button">Back to the lesson</button>
+    </div>
+  </section>
+
+  <p class="foot">Sample lesson by Ken Macek, built with AI coding agents. The agent in the story is made up. The Python shown is simulated in your browser.
+    <button class="link" id="selftest" type="button">For reviewers: how this page checks itself</button>
+    <a class="link" href="../">Both sample lessons</a>
+  </p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------- the Python on screen ---------- */
+  const CODE_AGENT = [
+    "low, high = 1, 16",
+    "while low < high:",
+    "    mid = (low + high) // 2",
+    "    if works(mid):",
+    "        low = mid + 1",
+    "    else:",
+    "        high = mid - 1",
+    "print(low)"
+  ];
+  /* Step 7 offers three one-line changes. Each row: its name, the line it replaces, the new line. */
+  const CHANGES = [
+    ["plusOne", 8, "print(low + 1)"],
+    ["fixed", 7, "        high = mid"],
+    ["forever", 7, "        high = mid + 1"]
+  ];
+  const changed = (name) => {
+    const change = CHANGES.find((row) => row[0] === name);
+    const lines = CODE_AGENT.slice();
+    lines[change[1] - 1] = change[2];
+    return lines;
+  };
+  /* A second repair that also works, on line 2. The lesson never shows this version. Step 6
+     says it exists when the learner taps line 2, so it is checked like the others. */
+  const OTHER_REPAIR = ["orEqual", 2, "while low <= high:"];
+
+  const SAVES = 16;
+  /* Step 1: where the break is. */
+  const FIRST_BREAK = 11;
+  /* Step 4: the one place the agent says it tested. */
+  const AGENT_TEST = 16;
+  /* Used when a later step is opened before the learner has broken anything. */
+  const SPARE_BREAK = 8;
+  /* The stand-in gives up on a loop after this many trips. */
+  const TRIP_LIMIT = 50;
+  /* Step 3: saves, and the most loads that cutting in half can need. */
+  const SIZES = [[16, 4], [32, 5], [1048576, 20]];
+  /* Step 8: the choices for how many of the 16 places the agent's version gets right. */
+  const GUESSES = [1, 9, 15, 16];
+
+  /* ---------- a stand-in for Python: only the pieces this lesson uses ---------- */
+  /* works(k): loading save k. Every save before the first broken one works. */
+  const works = (k, firstBroken) => k < firstBroken;
+  /* a // b. For whole numbers that are not negative, Python divides and rounds down. */
+  const floorDiv = (a, b) => Math.floor(a / b);
+  /* The text Python prints for a whole number. */
+  const printed = (n) => String(n);
+  /* What each version has on line 7 (high = mid plus this) and on line 8 (print low plus this).
+     orEqual has <= on line 2, so its loop also goes around when low and high are equal. */
+  const VERSION = {
+    agent: { line7: -1, line8: 0 },
+    plusOne: { line7: -1, line8: 1 },
+    fixed: { line7: 0, line8: 0 },
+    forever: { line7: 1, line8: 0 },
+    orEqual: { line7: -1, line8: 0, orEqual: true }
+  };
+  /* The eight lines on screen, run with the break at firstBroken. It keeps one record per trip
+     through the loop. If the loop is still going after TRIP_LIMIT trips it stops, and printed
+     is null: Python would have printed nothing and kept running. */
+  const runSearch = (name, firstBroken, saves, countOnly) => {
+    const version = VERSION[name];
+    const trips = [];
+    let low = 1;
+    let high = saves || SAVES;
+    let loads = 0;
+    while (version.orEqual ? low <= high : low < high) {
+      if (loads >= TRIP_LIMIT) return { trips, loads, printed: null };
+      const mid = floorDiv(low + high, 2);
+      const ok = works(mid, firstBroken);
+      const trip = countOnly ? null : { low, high, mid, ok };
+      if (ok) low = mid + 1; else high = mid + version.line7;
+      loads += 1;
+      if (trip) { trip.lowAfter = low; trip.highAfter = high; trips.push(trip); }
+    }
+    return { trips, loads, printed: printed(low + version.line8), low, high };
+  };
+  const show = (list) => list.join(", ");
+
+  /* What real Python 3 does for every version and every place the break can be:
+     the version, the first broken save, what it prints, the saves it loads in order,
+     and low and high as they are at each load, followed by low and high at the end.
+     null means it prints nothing because the loop never ends. For those rows the lists
+     cover the first 8 loads and there is no end. A separate script runs these in real
+     Python and compares. The self-test checks that the stand-in above does the same,
+     and every result on screen comes from that stand-in. */
+  const PYTHON_SAYS = [
+    ["agent", 1, "1", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [1, 1]]],
+    ["agent", 2, "1", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [1, 1]]],
+    ["agent", 3, "3", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [3, 3]]],
+    ["agent", 4, "3", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [3, 3]]],
+    ["agent", 5, "5", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [5, 5]]],
+    ["agent", 6, "5", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [5, 5]]],
+    ["agent", 7, "7", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [7, 7]]],
+    ["agent", 8, "7", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [7, 7]]],
+    ["agent", 9, "9", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [9, 9]]],
+    ["agent", 10, "9", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [9, 9]]],
+    ["agent", 11, "11", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [11, 11]]],
+    ["agent", 12, "11", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [11, 11]]],
+    ["agent", 13, "13", [8, 12, 14], [[1, 16], [9, 16], [13, 16], [13, 13]]],
+    ["agent", 14, "13", [8, 12, 14], [[1, 16], [9, 16], [13, 16], [13, 13]]],
+    ["agent", 15, "15", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [15, 14]]],
+    ["agent", 16, "16", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [16, 16]]],
+    ["plusOne", 1, "2", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [1, 1]]],
+    ["plusOne", 2, "2", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [1, 1]]],
+    ["plusOne", 3, "4", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [3, 3]]],
+    ["plusOne", 4, "4", [8, 4, 2], [[1, 16], [1, 7], [1, 3], [3, 3]]],
+    ["plusOne", 5, "6", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [5, 5]]],
+    ["plusOne", 6, "6", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [5, 5]]],
+    ["plusOne", 7, "8", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [7, 7]]],
+    ["plusOne", 8, "8", [8, 4, 6], [[1, 16], [1, 7], [5, 7], [7, 7]]],
+    ["plusOne", 9, "10", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [9, 9]]],
+    ["plusOne", 10, "10", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [9, 9]]],
+    ["plusOne", 11, "12", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [11, 11]]],
+    ["plusOne", 12, "12", [8, 12, 10], [[1, 16], [9, 16], [9, 11], [11, 11]]],
+    ["plusOne", 13, "14", [8, 12, 14], [[1, 16], [9, 16], [13, 16], [13, 13]]],
+    ["plusOne", 14, "14", [8, 12, 14], [[1, 16], [9, 16], [13, 16], [13, 13]]],
+    ["plusOne", 15, "16", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [15, 14]]],
+    ["plusOne", 16, "17", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [16, 16]]],
+    ["fixed", 1, "1", [8, 4, 2, 1], [[1, 16], [1, 8], [1, 4], [1, 2], [1, 1]]],
+    ["fixed", 2, "2", [8, 4, 2, 1], [[1, 16], [1, 8], [1, 4], [1, 2], [2, 2]]],
+    ["fixed", 3, "3", [8, 4, 2, 3], [[1, 16], [1, 8], [1, 4], [3, 4], [3, 3]]],
+    ["fixed", 4, "4", [8, 4, 2, 3], [[1, 16], [1, 8], [1, 4], [3, 4], [4, 4]]],
+    ["fixed", 5, "5", [8, 4, 6, 5], [[1, 16], [1, 8], [5, 8], [5, 6], [5, 5]]],
+    ["fixed", 6, "6", [8, 4, 6, 5], [[1, 16], [1, 8], [5, 8], [5, 6], [6, 6]]],
+    ["fixed", 7, "7", [8, 4, 6, 7], [[1, 16], [1, 8], [5, 8], [7, 8], [7, 7]]],
+    ["fixed", 8, "8", [8, 4, 6, 7], [[1, 16], [1, 8], [5, 8], [7, 8], [8, 8]]],
+    ["fixed", 9, "9", [8, 12, 10, 9], [[1, 16], [9, 16], [9, 12], [9, 10], [9, 9]]],
+    ["fixed", 10, "10", [8, 12, 10, 9], [[1, 16], [9, 16], [9, 12], [9, 10], [10, 10]]],
+    ["fixed", 11, "11", [8, 12, 10, 11], [[1, 16], [9, 16], [9, 12], [11, 12], [11, 11]]],
+    ["fixed", 12, "12", [8, 12, 10, 11], [[1, 16], [9, 16], [9, 12], [11, 12], [12, 12]]],
+    ["fixed", 13, "13", [8, 12, 14, 13], [[1, 16], [9, 16], [13, 16], [13, 14], [13, 13]]],
+    ["fixed", 14, "14", [8, 12, 14, 13], [[1, 16], [9, 16], [13, 16], [13, 14], [14, 14]]],
+    ["fixed", 15, "15", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [15, 15]]],
+    ["fixed", 16, "16", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [16, 16]]],
+    ["forever", 1, null, [8, 5, 3, 2, 2, 2, 2, 2], [[1, 16], [1, 9], [1, 6], [1, 4], [1, 3], [1, 3], [1, 3], [1, 3]]],
+    ["forever", 2, null, [8, 5, 3, 2, 2, 2, 2, 2], [[1, 16], [1, 9], [1, 6], [1, 4], [1, 3], [1, 3], [1, 3], [1, 3]]],
+    ["forever", 3, null, [8, 5, 3, 2, 3, 3, 3, 3], [[1, 16], [1, 9], [1, 6], [1, 4], [3, 4], [3, 4], [3, 4], [3, 4]]],
+    ["forever", 4, null, [8, 5, 3, 5, 5, 5, 5, 5], [[1, 16], [1, 9], [1, 6], [4, 6], [4, 6], [4, 6], [4, 6], [4, 6]]],
+    ["forever", 5, null, [8, 5, 3, 5, 5, 5, 5, 5], [[1, 16], [1, 9], [1, 6], [4, 6], [4, 6], [4, 6], [4, 6], [4, 6]]],
+    ["forever", 6, null, [8, 5, 7, 7, 7, 7, 7, 7], [[1, 16], [1, 9], [6, 9], [6, 8], [6, 8], [6, 8], [6, 8], [6, 8]]],
+    ["forever", 7, null, [8, 5, 7, 7, 7, 7, 7, 7], [[1, 16], [1, 9], [6, 9], [6, 8], [6, 8], [6, 8], [6, 8], [6, 8]]],
+    ["forever", 8, null, [8, 5, 7, 8, 8, 8, 8, 8], [[1, 16], [1, 9], [6, 9], [8, 9], [8, 9], [8, 9], [8, 9], [8, 9]]],
+    ["forever", 9, null, [8, 12, 11, 10, 10, 10, 10, 10], [[1, 16], [9, 16], [9, 13], [9, 12], [9, 11], [9, 11], [9, 11], [9, 11]]],
+    ["forever", 10, null, [8, 12, 11, 10, 10, 10, 10, 10], [[1, 16], [9, 16], [9, 13], [9, 12], [9, 11], [9, 11], [9, 11], [9, 11]]],
+    ["forever", 11, null, [8, 12, 11, 10, 11, 11, 11, 11], [[1, 16], [9, 16], [9, 13], [9, 12], [11, 12], [11, 12], [11, 12], [11, 12]]],
+    ["forever", 12, null, [8, 12, 11, 12, 12, 12, 12, 12], [[1, 16], [9, 16], [9, 13], [12, 13], [12, 13], [12, 13], [12, 13], [12, 13]]],
+    ["forever", 13, null, [8, 12, 14, 14, 14, 14, 14, 14], [[1, 16], [9, 16], [13, 16], [13, 15], [13, 15], [13, 15], [13, 15], [13, 15]]],
+    ["forever", 14, null, [8, 12, 14, 14, 14, 14, 14, 14], [[1, 16], [9, 16], [13, 16], [13, 15], [13, 15], [13, 15], [13, 15], [13, 15]]],
+    ["forever", 15, null, [8, 12, 14, 15, 15, 15, 15, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [15, 16], [15, 16], [15, 16], [15, 16]]],
+    ["forever", 16, "16", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [16, 16]]],
+    ["orEqual", 1, "1", [8, 4, 2, 1], [[1, 16], [1, 7], [1, 3], [1, 1], [1, 0]]],
+    ["orEqual", 2, "2", [8, 4, 2, 1], [[1, 16], [1, 7], [1, 3], [1, 1], [2, 1]]],
+    ["orEqual", 3, "3", [8, 4, 2, 3], [[1, 16], [1, 7], [1, 3], [3, 3], [3, 2]]],
+    ["orEqual", 4, "4", [8, 4, 2, 3], [[1, 16], [1, 7], [1, 3], [3, 3], [4, 3]]],
+    ["orEqual", 5, "5", [8, 4, 6, 5], [[1, 16], [1, 7], [5, 7], [5, 5], [5, 4]]],
+    ["orEqual", 6, "6", [8, 4, 6, 5], [[1, 16], [1, 7], [5, 7], [5, 5], [6, 5]]],
+    ["orEqual", 7, "7", [8, 4, 6, 7], [[1, 16], [1, 7], [5, 7], [7, 7], [7, 6]]],
+    ["orEqual", 8, "8", [8, 4, 6, 7], [[1, 16], [1, 7], [5, 7], [7, 7], [8, 7]]],
+    ["orEqual", 9, "9", [8, 12, 10, 9], [[1, 16], [9, 16], [9, 11], [9, 9], [9, 8]]],
+    ["orEqual", 10, "10", [8, 12, 10, 9], [[1, 16], [9, 16], [9, 11], [9, 9], [10, 9]]],
+    ["orEqual", 11, "11", [8, 12, 10, 11], [[1, 16], [9, 16], [9, 11], [11, 11], [11, 10]]],
+    ["orEqual", 12, "12", [8, 12, 10, 11], [[1, 16], [9, 16], [9, 11], [11, 11], [12, 11]]],
+    ["orEqual", 13, "13", [8, 12, 14, 13], [[1, 16], [9, 16], [13, 16], [13, 13], [13, 12]]],
+    ["orEqual", 14, "14", [8, 12, 14, 13], [[1, 16], [9, 16], [13, 16], [13, 13], [14, 13]]],
+    ["orEqual", 15, "15", [8, 12, 14, 15], [[1, 16], [9, 16], [13, 16], [15, 16], [15, 14]]],
+    ["orEqual", 16, "16", [8, 12, 14, 15, 16], [[1, 16], [9, 16], [13, 16], [15, 16], [16, 16], [16, 15]]]
+  ];
+
+  /* One trip through the loop, in words. */
+  const tripWords = (t) => "Loaded save " + t.mid + ". " + (t.ok
+    ? "It works, so line 5 set low to " + t.lowAfter + "."
+    : "It is broken, so line 7 set high to " + t.highAfter + ".");
+  /* Did the agent's version get this break position wrong? */
+  const fails = (b) => runSearch("agent", b).printed !== printed(b);
+
+  /* ---------- the two games (plain JavaScript, no Python involved) ---------- */
+  /* Step 1 is over when a save that works sits right before a broken one. Returns the broken one, or 0. */
+  const foundBreak = (marks) => {
+    for (let k = 1; k < SAVES; k += 1) if (marks[k] === "ok" && marks[k + 1] === "bad") return k + 1;
+    return 0;
+  };
+  /* Step 2: the break that moves. The saves in doubt run from lo to hi. Loading save k
+     leaves hi - k in doubt if it works and k - lo + 1 if it is broken. The break goes
+     where more are left. When both sides are the same size it takes turns, in this order. */
+  const TIE_SAYS_WORKS = [true, false, false, true];
+  const dodge = (lo, hi, k, ties) => {
+    const ifWorks = hi - k;
+    const ifBroken = k - lo + 1;
+    const tie = ifWorks === ifBroken;
+    const ok = tie ? TIE_SAYS_WORKS[ties % TIE_SAYS_WORKS.length] : ifWorks > ifBroken;
+    return { ok, tie, ifWorks, ifBroken, lo: ok ? k + 1 : lo, hi: ok ? hi : k };
+  };
+
+  /* ---------- small DOM helpers ---------- */
+  const $ = (id) => document.getElementById(id);
+  const h = (tag, props, kids) => {
+    const node = document.createElement(tag);
+    if (props) {
+      for (const key of Object.keys(props)) {
+        if (key === "class") node.className = props[key];
+        else if (key === "text") node.textContent = props[key];
+        else if (key === "hidden") node.hidden = props[key];
+        else node.setAttribute(key, props[key]);
+      }
+    }
+    for (const kid of kids || []) node.append(kid);
+    return node;
+  };
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  /* Text with `backticks` becomes text with inline code. */
+  const rich = (text, tag) => {
+    const p = document.createElement(tag || "p");
+    p.innerHTML = esc(text).replace(/`([^`]+)`/g, '<code class="ic">$1</code>');
+    return p;
+  };
+  const tint = (line) => esc(line)
+    .replace(/\b(while|if|else)\b/g, '<span class="kw">$1</span>')
+    .replace(/(^|[^\w])(-?\d+)(?!\w)/g, '$1<span class="num">$2</span>');
+  const fmt = (n) => n.toLocaleString("en-US");
+  const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+
+  const codeBlock = (lines, opts) => {
+    const o = opts || {};
+    const pre = h("div", { class: "code", role: "group", "aria-label": o.label || "Python code" });
+    lines.forEach((line, i) => {
+      const n = i + 1;
+      const row = h(o.onTap ? "button" : "div", { class: "line" + ((o.mark || []).includes(n) ? " mark" : "") });
+      if (o.onTap) { row.type = "button"; row.setAttribute("aria-label", "Line " + n + ": " + line.trim()); }
+      const num = h("span", { class: "ln", text: String(n) });
+      const body = document.createElement("span");
+      body.innerHTML = tint(line);
+      row.append(num, body);
+      if (o.onTap) row.addEventListener("click", () => o.onTap(n, row));
+      pre.append(row);
+    });
+    return pre;
+  };
+
+  const button = (label, cls, onClick) => {
+    const b = h("button", { class: "btn" + (cls ? " " + cls : ""), text: label });
+    b.type = "button";
+    if (onClick) b.addEventListener("click", () => onClick(b));
+    return b;
+  };
+  /* A choice that changes one line of code: a small caption over the new line. */
+  const offer = (cap, code, onClick) => {
+    const b = h("button", { class: "btn offer" }, [h("span", { class: "cap", text: cap }), h("code", { text: code })]);
+    b.type = "button";
+    b.addEventListener("click", () => onClick(b));
+    return b;
+  };
+  const result = (label, out, kind, tag) => h("div", { class: "result " + kind }, [
+    h("span", { class: "lab", text: label }),
+    h("code", { text: out }),
+    h("span", { class: "tag", text: tag })
+  ]);
+  /* One line of output: where the break was, what the code printed, and whether that is right. */
+  const runRow = (name, b) => {
+    const run = runSearch(name, b);
+    if (run.printed === null) return result("Break at save " + b, "no answer", "no", "Never ends");
+    const ok = run.printed === printed(b);
+    return result("Break at save " + b, "printed " + run.printed, ok ? "ok" : "no", ok ? "Correct" : "Wrong");
+  };
+  /* What a finished run did, one line per trip, then the line that printed. */
+  const tripList = (trips) => {
+    const list = h("ol", { class: "trips" });
+    trips.forEach((t) => list.append(h("li", { text: tripWords(t) })));
+    return list;
+  };
+  const endWords = (run) => "Then low was " + run.low + " and high was " + run.high + ", so the loop stopped. Line 8 printed " + run.printed + ".";
+  /* A row with a tag on the right: used for the self-test. */
+  const verdict = (kind, main, sub, tag) => {
+    const what = h("span", { class: "what" }, [h("span", { text: main })]);
+    if (sub) what.append(h("small", { text: sub }));
+    return h("div", { class: "check " + kind }, [what, h("span", { class: "tag", text: tag })]);
+  };
+  const quote = (who, words) => {
+    const q = h("p", { class: "quote" });
+    q.append(h("small", { text: who }), document.createTextNode(words));
+    return q;
+  };
+  const calm = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const bring = (el) => el.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
+  /* Something new just appeared lower down: move there, by scroll and by keyboard focus. */
+  const reveal = (el) => {
+    const first = el.querySelector("button:not([disabled])");
+    if (first) first.focus({ preventScroll: true });
+    bring(el);
+  };
+
+  /* The row of 16 saves. It is a picture, not a control: the slider under it does the picking. */
+  const MARK = {
+    ok: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.6 4.8 9.4 10 3.2"/></svg>',
+    bad: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.8 2.8l6.4 6.4M9.2 2.8 2.8 9.2"/></svg>'
+  };
+  const makeStrip = () => {
+    const row = h("div", { class: "strip", role: "img" });
+    const slots = [];
+    for (let k = 1; k <= SAVES; k += 1) {
+      const mk = h("span", { class: "mk" });
+      const slot = h("span", { class: "slot" }, [mk, h("span", { class: "no", text: String(k) })]);
+      slots.push({ slot, mk, was: null });
+      row.append(slot);
+    }
+    /* view.mark(k) is "ok", "bad" or "" (not known). view.dim(k) fades a save. view.pick is the save the slider is on. */
+    const paint = (view) => {
+      slots.forEach((s, i) => {
+        const k = i + 1;
+        const m = view.mark(k);
+        s.slot.className = "slot" + (m ? " " + m : "") + (view.dim && view.dim(k) ? " dim" : "") + (view.pick === k ? " pick" : "");
+        if (s.was !== m) {
+          if (m) s.mk.innerHTML = MARK[m]; else s.mk.textContent = "?";
+          s.was = m;
+        }
+      });
+      row.setAttribute("aria-label", view.label);
+    };
+    return { row, paint };
+  };
+  /* A slider from save 1 to save max, with a button on each side to move one save at a time. */
+  const ARROW = {
+    back: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>',
+    on: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>'
+  };
+  const makePicker = (max, start, label, onMove) => {
+    const input = h("input", { type: "range", min: "1", max: String(max), step: "1", value: String(start), "aria-label": label });
+    const value = () => Number(input.value);
+    const set = (v) => { input.value = String(Math.max(1, Math.min(max, v))); };
+    const nudge = (by, name, icon) => {
+      const b = h("button", { class: "btn nudge", "aria-label": name });
+      b.type = "button";
+      b.innerHTML = icon;
+      b.addEventListener("click", () => { set(value() + by); onMove(); });
+      return b;
+    };
+    const less = nudge(-1, "One save earlier", ARROW.back);
+    const more = nudge(1, "One save later", ARROW.on);
+    input.addEventListener("input", onMove);
+    return {
+      row: h("div", { class: "picker" }, [less, input, more]),
+      value,
+      set,
+      /* What a screen reader says for the slider's value. */
+      tell: (words) => input.setAttribute("aria-valuetext", words),
+      lock: (on) => { [less, input, more].forEach((el) => { el.disabled = on; }); }
+    };
+  };
+
+  /* ---------- lesson state ---------- */
+  const state = { i: 0, done: [], broke: null };
+  const TOTAL = 8;
+
+  const say = (kind, text) => {
+    const box = $("say");
+    box.className = "say " + kind;
+    box.textContent = "";
+    box.append(h("b", { text: kind === "good" ? "Right" : kind === "bad" ? "Not yet" : "Note" }), document.createTextNode(text));
+    /* On a phone the feedback can land below the screen. Bring it into view. */
+    bring(box);
+  };
+  const hush = () => { const box = $("say"); box.textContent = ""; box.className = "say"; };
+  const solve = () => {
+    if (!state.done.includes(state.i)) state.done.push(state.i);
+    $("next").disabled = false;
+    paintMeter();
+    /* Continue has just come alive. Make sure it is on the screen, under the feedback. */
+    bring($("nav"));
+  };
+  /* The control just used is switched off, so hand the keyboard to Continue. */
+  const toNext = () => $("next").focus({ preventScroll: true });
+
+  /* A question with number choices. wrong maps each wrong number to its own feedback. */
+  const numberQuestion = (words, options, right, wrong, onRight) => {
+    const prompt = rich(words);
+    const group = h("div", { class: "kit", role: "group", "aria-label": prompt.textContent });
+    options.forEach((v) => {
+      group.append(button(fmt(v), "mono", (b) => {
+        if (v !== right) { b.classList.add("wrong"); say("bad", wrong[v]); return; }
+        b.classList.add("right");
+        group.querySelectorAll(".btn").forEach((x) => { if (x !== b) x.disabled = true; });
+        onRight();
+      }));
+    });
+    return h("div", { class: "stage" }, [prompt, group]);
+  };
+
+  /* ---------- the eight steps ---------- */
+  const steps = [
+    {
+      title: "Sixteen saves",
+      build(stage) {
+        const marks = {};
+        marks[SAVES] = "bad";
+        let loads = 0;
+        let found = 0;
+        const strip = makeStrip();
+        const status = h("p", { class: "status", role: "status", text: "Loads so far: 0." });
+        const paint = () => {
+          const k = picker.value();
+          const known = Object.keys(marks).map(Number).sort((a, b) => a - b)
+            .map((s) => "Save " + s + (marks[s] === "ok" ? " works." : " is broken."));
+          load.textContent = "Load save " + k;
+          picker.tell("Save " + k);
+          strip.paint({
+            mark: (s) => marks[s] || "",
+            pick: found || k,
+            label: "The 16 saves. " + known.join(" ") + " The rest are not loaded yet."
+          });
+        };
+        const picker = makePicker(SAVES - 1, 1, "Save to load", () => paint());
+        const load = button("", "primary", () => {
+          const k = picker.value();
+          if (marks[k]) {
+            status.textContent = "You already loaded save " + k + ". It " + (marks[k] === "ok" ? "works" : "is broken") + ". Loads so far: " + loads + ".";
+            return;
+          }
+          loads += 1;
+          marks[k] = works(k, FIRST_BREAK) ? "ok" : "bad";
+          found = foundBreak(marks);
+          if (!found) {
+            status.textContent = "Save " + k + (marks[k] === "ok" ? " works." : " is broken.") + " Loads so far: " + loads + ".";
+            paint();
+            return;
+          }
+          status.textContent = "Save " + (found - 1) + " works and save " + found + " is broken. Loads: " + loads + ".";
+          paint();
+          picker.lock(true);
+          load.disabled = true;
+          say("good", "Save " + found + " is the first broken save. You found it in " + loads + " loads. "
+            + (loads <= 4 ? "Could you promise that few wherever the break was?" : "Is there a plan that needs fewer, wherever the break is?"));
+          solve();
+          toNext();
+        });
+        stage.append(
+          rich("Your game has 16 saves in a row. Somewhere along the way one save broke, and every save after it is broken too. Save 16 is broken."),
+          rich("Loading a save is slow. Use the slider or the arrows to pick a save, then load it. Find the first broken save in as few loads as you can."),
+          h("p", { class: "aside", text: "You have it when a save that works sits right before a broken one." }),
+          strip.row,
+          picker.row,
+          load,
+          status
+        );
+        paint();
+      }
+    },
+    {
+      title: "Now do it in 4",
+      build(stage) {
+        let lo, hi, left, ties, history, loaded, won, lost;
+        let losses = 0;
+        const strip = makeStrip();
+        const status = h("p", { class: "status", role: "status" });
+        const ifWorks = h("span");
+        const ifBroken = h("span");
+        const barWorks = h("div", { class: "bar" });
+        const barBroken = h("div", { class: "bar" });
+        const trackWorks = h("div", { class: "track" }, [barWorks]);
+        const sideBroken = h("div", { class: "side" }, [ifBroken, h("div", { class: "track" }, [barBroken])]);
+        /* What each answer would leave. It stays out of sight until the first game is lost. */
+        const fork = h("div", { class: "fork", hidden: true }, [h("div", { class: "side" }, [ifWorks, trackWorks]), sideBroken]);
+        const doubt = () => hi - lo + 1;
+        const paint = () => {
+          const k = picker.value();
+          const live = k >= lo && k < hi;
+          load.textContent = lost ? "Try again" : "Load save " + k;
+          fork.hidden = losses === 0 || won || lost;
+          trackWorks.hidden = !live;
+          sideBroken.hidden = !live;
+          if (live) {
+            ifWorks.textContent = "If save " + k + " works: " + (hi - k) + " still in doubt";
+            ifBroken.textContent = "If save " + k + " is broken: " + (k - lo + 1) + " still in doubt";
+            barWorks.style.width = (hi - k) / SAVES * 100 + "%";
+            barBroken.style.width = (k - lo + 1) / SAVES * 100 + "%";
+          } else {
+            ifWorks.textContent = "You already know save " + k + (k < lo ? " works" : " is broken") + ". Loading it would tell you nothing new.";
+            ifBroken.textContent = "";
+          }
+          picker.tell("Save " + k + (fork.hidden ? "" : ". " + ifWorks.textContent + (live ? ". " + ifBroken.textContent : "")));
+          strip.paint({
+            mark: (s) => (s < lo ? "ok" : s >= hi ? "bad" : ""),
+            dim: (s) => s < lo || s > hi,
+            pick: won ? lo : lost ? 0 : k,
+            label: "The 16 saves. " + (doubt() === 1 ? "Only save " + lo + " is still in doubt." : "Saves " + lo + " to " + hi + " are still in doubt.")
+          });
+        };
+        const reset = () => {
+          lo = 1; hi = SAVES; left = 4; ties = 0; history = []; loaded = {}; won = false; lost = false;
+          loaded[SAVES] = true;
+          picker.lock(false);
+          picker.set(1);
+          status.textContent = "All 16 saves are in doubt. Loads left: 4.";
+          paint();
+        };
+        const picker = makePicker(SAVES - 1, 1, "Save to load", () => paint());
+        const load = button("", "primary", () => {
+          if (lost) { hush(); reset(); return; }
+          const k = picker.value();
+          if (k < lo) {
+            status.textContent = (loaded[k] ? "You already loaded save " + k + ". It works." : "Save " + k + " comes before a save that works, so it works too.") + " No load used.";
+            return;
+          }
+          if (k >= hi) {
+            status.textContent = (loaded[k] ? "You already loaded save " + k + ". It is broken." : "Save " + k + " comes after a broken save, so it is broken too.") + " No load used.";
+            return;
+          }
+          const move = dodge(lo, hi, k, ties);
+          history.push({ k, lo, hi, less: Math.min(move.ifWorks, move.ifBroken), more: Math.max(move.ifWorks, move.ifBroken), tie: move.tie });
+          if (move.tie) ties += 1;
+          loaded[k] = true;
+          lo = move.lo;
+          hi = move.hi;
+          left -= 1;
+          const news = "Save " + k + (move.ok ? " works. " : " is broken. ");
+          if (doubt() === 1) {
+            won = true;
+            status.textContent = news + "Only save " + lo + " is still in doubt.";
+            paint();
+            picker.lock(true);
+            load.disabled = true;
+            say("good", "Save " + lo + " is the first broken save. Every load cut the saves in doubt in half: 16, then "
+              + show(history.map((t) => t.less)) + ". The break never had a bigger side to move to.");
+            solve();
+            toNext();
+            return;
+          }
+          status.textContent = news + "Still in doubt: saves " + lo + " to " + hi + ". That is " + doubt() + " saves. Loads left: " + left + ".";
+          if (left === 0) {
+            const slip = history.find((t) => !t.tie);
+            lost = true;
+            losses += 1;
+            picker.lock(true);
+            say("bad", "Out of loads, with " + doubt() + " saves still in doubt. When you loaded save " + slip.k + ", saves " + slip.lo + " to " + slip.hi
+              + " were in doubt. That load could leave " + slip.less + " in doubt or " + slip.more + ", and the break took the " + slip.more
+              + ". Which save from " + slip.lo + " to " + slip.hi + " would leave the same number either way?");
+          }
+          paint();
+        });
+        stage.append(
+          rich("Same 16 saves, harder game. This time the break is not fixed. After each load it moves to wherever more saves are still in doubt, so it stays ahead of you if it can."),
+          rich("A save is in doubt if it could still be the first broken one. That includes the earliest save you know is broken."),
+          rich("You get 4 loads. Slide to a save and load it. Leave only one save in doubt."),
+          strip.row,
+          picker.row,
+          fork,
+          load,
+          status
+        );
+        reset();
+      }
+    },
+    {
+      title: "Twice the saves",
+      build(stage) {
+        const few = SIZES[0];
+        const twice = SIZES[1];
+        const huge = SIZES[2];
+        const doublings = Math.round(Math.log2(huge[0] / twice[0]));
+        const second = numberQuestion(
+          "Now " + fmt(huge[0]) + " saves. That is " + twice[0] + ", doubled " + doublings + " more times. How many loads?",
+          [doublings, huge[1], twice[1] * doublings, huge[0] / 2],
+          huge[1],
+          {
+            [doublings]: doublings + " is the number of doublings after " + twice[0] + ". Each one adds a load. How many loads did " + twice[0] + " take before any doubling?",
+            [twice[1] * doublings]: "Doubling the saves adds a load. It does not multiply the loads. What do " + doublings + " more doublings add to " + twice[1] + "?",
+            [huge[0] / 2]: "That is how many saves the first load takes out of doubt. The next load cuts what is left in half again. How many times can you halve before one save is left?"
+          },
+          () => {
+            say("good", twice[1] + " loads for " + twice[0] + " saves, plus one for each of the " + doublings + " doublings. That is "
+              + huge[1] + " loads for more than a million saves. One save at a time could take " + fmt(huge[0] - 1) + ".");
+            solve();
+          }
+        );
+        second.hidden = true;
+        const first = numberQuestion(
+          "Now the game has " + twice[0] + " saves. How many loads do you need to be sure?",
+          [twice[1], 8, 16, 31],
+          twice[1],
+          {
+            8: "Twice the saves is not twice the loads. One load cuts " + twice[0] + " saves in doubt down to " + few[0] + ". How many loads does " + few[0] + " take?",
+            16: "One load already takes " + few[0] + " of the " + twice[0] + " out of doubt. How many loads for the " + few[0] + " that are left?",
+            31: "That is one save at a time. Load the middle save first. How many are still in doubt after that?"
+          },
+          () => {
+            say("good", "One load cuts " + twice[0] + " down to " + few[0] + ", and " + few[0] + " takes " + few[1] + " more. Twice the saves cost one extra load.");
+            second.hidden = false;
+            reveal(second);
+          }
+        );
+        stage.append(
+          rich("Cutting what is left in half with every check has a name: binary search. It works because the saves are in order, so one load tells you about every save on one side."),
+          rich("With " + few[0] + " saves, it takes " + few[1] + " loads. Each load cuts the saves in doubt in half: 16, 8, 4, 2, 1."),
+          first,
+          second
+        );
+      }
+    },
+    {
+      title: "The agent writes it",
+      build(stage) {
+        const run = runSearch("agent", AGENT_TEST);
+        let t = 0;
+        const lowCell = h("span", { class: "cell", text: "1" });
+        const highCell = h("span", { class: "cell", text: String(SAVES) });
+        const log = h("ol", { class: "trips", "aria-label": "Trips so far" });
+        const prompt = rich("");
+        prompt.setAttribute("aria-live", "polite");
+        const opts = h("div", { class: "choices row", role: "group", "aria-label": "The value of mid on this trip" });
+        /* Three choices: the middle save, the middle rounded up instead of down, and one more slip. */
+        const choices = (k) => {
+          const trip = run.trips[k];
+          const slip = k === 0 ? trip.low + trip.high : run.trips[k - 1].mid;
+          return [trip.mid, trip.mid + 1, slip].sort((a, b) => a - b);
+        };
+        const why = (k, v) => {
+          const trip = run.trips[k];
+          const sum = trip.low + trip.high;
+          if (v === trip.mid + 1) return "low + high is " + sum + ", and half of " + sum + " is " + (sum / 2) + ". Which way does // round?";
+          if (k === 0) return "That is low + high. What does // 2 do to " + sum + "?";
+          return v + " was the middle save on the last trip. Since then low has moved to " + trip.low + ". What is " + trip.low + " + " + trip.high + "?";
+        };
+        const paint = () => {
+          if (t >= run.trips.length) {
+            prompt.innerHTML = "Now <code class=\"ic\">low</code> is " + run.low + " and <code class=\"ic\">high</code> is " + run.high
+              + ", so <code class=\"ic\">low &lt; high</code> is no longer true. The loop stops, and line 8 prints " + run.printed + ".";
+            opts.textContent = "";
+            say("good", "It printed " + run.printed + ", just as the agent said. That is evidence for one place the break can be. There are " + (SAVES - 1) + " other places.");
+            solve();
+            toNext();
+            return;
+          }
+          const trip = run.trips[t];
+          prompt.innerHTML = "Trip " + (t + 1) + ". <code class=\"ic\">low</code> is " + trip.low + " and <code class=\"ic\">high</code> is " + trip.high
+            + ". Line 3 says <code class=\"ic\">" + esc(CODE_AGENT[2].trim()) + "</code>. <code class=\"ic\">// 2</code> divides by 2 and rounds down. What is <code class=\"ic\">mid</code>?";
+          opts.textContent = "";
+          choices(t).forEach((v) => {
+            opts.append(button(String(v), "mono", (b) => {
+              if (v !== trip.mid) { b.classList.add("wrong"); say("bad", why(t, v)); return; }
+              lowCell.textContent = String(trip.lowAfter);
+              highCell.textContent = String(trip.highAfter);
+              log.append(h("li", { text: tripWords(trip) }));
+              t += 1;
+              hush();
+              paint();
+              const first = opts.querySelector("button");
+              if (first) first.focus({ preventScroll: true });
+            }));
+          });
+        };
+        stage.append(
+          rich("You ask an AI agent to write the search as Python, so the computer can do the loading. It writes this."),
+          codeBlock(CODE_AGENT),
+          h("ul", { class: "notes" }, [
+            rich("Line 1 sets `low` to 1 and `high` to 16. They are the first and last save still in doubt.", "li"),
+            rich("`while` repeats the lines under it as long as `low < high` is true.", "li"),
+            rich("`works(mid)` loads save `mid`. It is True if that save works.", "li")
+          ]),
+          quote("The agent", "Done. I tested it with the break at save " + AGENT_TEST + ". It printed " + run.printed + "."),
+          rich("Follow that one test. On each trip through the loop, predict `mid`, the middle save."),
+          h("div", { class: "cells" }, [
+            h("span", { class: "label", text: "low" }), lowCell,
+            h("span", { class: "label", text: "high" }), highCell
+          ]),
+          log,
+          prompt,
+          opts
+        );
+        paint();
+      }
+    },
+    {
+      title: "Move the break",
+      build(stage) {
+        let tries = 0;
+        /* The break places found so far where the agent's code prints the wrong save. */
+        const found = new Set();
+        const strip = makeStrip();
+        const where = h("p", { class: "status" });
+        const out = h("div", { class: "results", role: "status" });
+        const trace = h("div", { class: "stage" });
+        const log = h("div", { class: "tries", "aria-label": "Break positions you have tried" });
+        const paint = () => {
+          const b = picker.value();
+          where.textContent = "The break is at save " + b + ".";
+          picker.tell("Break at save " + b);
+          strip.paint({
+            mark: (s) => (works(s, b) ? "ok" : "bad"),
+            pick: b,
+            label: "The 16 saves. " + (b === 1 ? "Every save is broken." : (b === 2 ? "Save 1 works. " : "Saves 1 to " + (b - 1) + " work. ")
+              + (b === SAVES ? "Save 16 is broken." : "Saves " + b + " to 16 are broken."))
+          });
+        };
+        const picker = makePicker(SAVES, AGENT_TEST, "First broken save", () => paint());
+        const go = button("Run the agent's code", "primary", () => {
+          const b = picker.value();
+          const run = runSearch("agent", b);
+          const wrong = run.printed !== printed(b);
+          /* The trip, if there was one, where the middle save was the first broken save. */
+          const hit = run.trips.find((t) => t.mid === b);
+          tries += 1;
+          out.textContent = "";
+          out.append(runRow("agent", b));
+          trace.textContent = "";
+          trace.append(tripList(run.trips), h("p", { class: "asked", text: endWords(run) }));
+          log.append(h("span", { class: "chip" + (wrong ? " no" : ""), text: "save " + b }));
+          if (wrong) {
+            state.broke = b;
+            if (found.has(b)) say("note", "You already found that one. It printed " + run.printed + " again. Are there other places like it?");
+            else if (found.size) say("good", "That one breaks it too. The first broken save is save " + b + ", and it printed " + run.printed + ".");
+            else say("good", "Found in " + plural(tries, "run") + ". The first broken save is save " + b + ", and it printed " + run.printed + ". Save " + run.printed + " works fine. No error message, just a wrong answer.");
+            found.add(b);
+            solve();
+          } else if (found.size) {
+            say("note", "That place is fine. You already have one that breaks it.");
+          } else if (b === AGENT_TEST) {
+            say("note", "That is the agent's own test. It prints " + run.printed + ", as the agent said. Every save it loaded in that run works. Which line never got to run?");
+          } else if (hit) {
+            say("note", "Correct, but only just. Save " + b + " was the middle save, and line 7 set high to " + hit.highAfter + ". It still printed " + run.printed
+              + " because low was already " + hit.low + ". What if low were not there yet?");
+          } else if (tries >= 7) {
+            say("note", "Correct again. Which save does this code load first, every time? What would line 7 do if the break were at that save?");
+          } else if (tries >= 5) {
+            say("note", "Correct again. Read the loads under the result. Was the first broken save ever the middle save?");
+          } else if (tries >= 3) {
+            say("note", "Correct again. Line 7 runs when the middle save is broken. Could a broken save be the first broken one?");
+          } else {
+            say("note", "Correct. With the break at save " + b + " it printed " + run.printed + ". That is one more place it holds up. Which places has nobody tried yet?");
+          }
+        });
+        stage.append(
+          rich("The agent tested one place. You can test any of the 16. Slide the break to a save, then run the agent's code. Find a place where it prints the wrong save."),
+          codeBlock(CODE_AGENT),
+          strip.row,
+          picker.row,
+          where,
+          go,
+          out,
+          trace,
+          log
+        );
+        paint();
+      }
+    },
+    {
+      title: "The lost save",
+      build(stage) {
+        const b = state.broke || SPARE_BREAK;
+        const run = runSearch("agent", b);
+        const hit = run.trips.find((t) => t.mid === b);
+        const why = {
+          1: "Line 1 puts every save in doubt, from 1 to 16. Save " + b + " was still inside. Which line pushed it out?",
+          2: "Line 2 only decides whether to go around again. Letting it go around once more when low and high are equal is one way to repair this code. But save " + b + " was outside low and high before the loop stopped. Which line put it there?",
+          3: "Loading the middle save is the plan, and line 3 found the middle correctly. The trouble comes after the load. What does the code do with what it finds?",
+          4: "Line 4 loaded save " + b + " and found it broken. That part is true. What did the code do next?",
+          5: "Line 5 skips a save that works. A save that works can never be the first broken one, so nothing is lost. Which line skips a save that could be the answer?",
+          6: "else changes nothing by itself. It only chooses what runs when the save is broken. Follow the run above. What happened right after save " + b + " was found broken?",
+          8: "Line 8 prints low, the one save left. By then save " + b + " was already gone. Which line dropped it?"
+        };
+        let found = false;
+        stage.append(
+          rich("With the break at save " + b + ", the agent's code printed " + run.printed + ". Save " + b + " was the answer, and the code threw it away. Which line did that? Tap it."),
+          tripList(run.trips),
+          h("p", { class: "asked", text: endWords(run) }),
+          codeBlock(CODE_AGENT, {
+            label: "Python code. Tap the line that threw the answer away.",
+            onTap(n, row) {
+              if (found) return;
+              if (n === 7) {
+                found = true;
+                row.classList.add("hit");
+                say("good", "Line 7 runs when the middle save is broken. A broken save could be the first broken one, but mid - 1 sets high below it. Here mid was "
+                  + hit.mid + ", so high jumped to " + hit.highAfter + " and save " + b + " was gone.");
+                solve();
+              } else {
+                row.classList.add("miss");
+                say("bad", why[n]);
+              }
+            }
+          })
+        );
+      }
+    },
+    {
+      title: "Change one line",
+      build(stage) {
+        const b = state.broke || SPARE_BREAK;
+        const out = h("div", { class: "results", role: "status" });
+        const trace = h("div", { class: "stage" });
+        let view = codeBlock(CODE_AGENT, { mark: [7] });
+        let fixed = false;
+        /* Show the code with one change made, and what that version does. */
+        const tryOn = (change, rows) => {
+          const fresh = codeBlock(changed(change[0]), { mark: [change[1]] });
+          view.replaceWith(fresh);
+          view = fresh;
+          out.textContent = "";
+          trace.textContent = "";
+          rows.forEach((at) => out.append(runRow(change[0], at)));
+        };
+        const picks = {
+          plusOne(change, btn) {
+            tryOn(change, [b, AGENT_TEST]);
+            btn.classList.add("wrong");
+            const mine = runSearch("plusOne", b).printed;
+            const agents = runSearch("plusOne", AGENT_TEST).printed;
+            say("bad", "Now, with the break at save " + b + ", it prints " + mine + ". But run the agent's own test again: with the break at save " + AGENT_TEST + " it prints " + agents
+              + ", and there is no save " + agents + ". The bug moved. Which line threw the answer away in the first place?");
+          },
+          forever(change, btn) {
+            tryOn(change, [b]);
+            btn.classList.add("wrong");
+            const run = runSearch("forever", b);
+            const stuck = run.trips.findIndex((t) => t.lowAfter === t.low && t.highAfter === t.high);
+            const last = run.trips[stuck];
+            trace.append(
+              tripList(run.trips.slice(0, stuck + 1)),
+              h("p", { class: "asked", text: "But high was already " + last.high + ". Nothing changed, so every trip after that is the same." })
+            );
+            say("bad", "With the break at save " + b + ", low and high get stuck at " + last.low + " and " + last.high + ", and the loop never ends. This page stopped it after "
+              + TRIP_LIMIT + " trips. Real Python would keep running. A broken save has to stay in doubt. Does the save after it?");
+          },
+          fixed(change, btn) {
+            fixed = true;
+            tryOn(change, [b, AGENT_TEST]);
+            btn.classList.add("right");
+            opts.querySelectorAll(".btn").forEach((x) => { if (x !== btn) x.disabled = true; });
+            say("good", "A broken save could be the first broken one, so it stays in doubt: high = mid. A save that works never is, so line 5 can still skip it.");
+            solve();
+          }
+        };
+        const opts = h("div", { class: "choices", role: "group", "aria-label": "Three one-line changes to try" },
+          CHANGES.map((change) => offer("Change line " + change[1] + " to", change[2].trim(), (btn) => {
+            if (fixed) return;
+            picks[change[0]](change, btn);
+          })));
+        stage.append(
+          rich("Line 7 threw away a save that could be the answer. Here are three one-line changes to try. Which one keeps that save in doubt?"),
+          view,
+          opts,
+          out,
+          trace
+        );
+      }
+    },
+    {
+      title: "Check every case",
+      build(stage) {
+        /* Run one version for every place the break can be. */
+        const sweep = (name) => {
+          const rows = [];
+          for (let b = 1; b <= SAVES; b += 1) {
+            const run = runSearch(name, b);
+            rows.push({ b, printed: run.printed, loads: run.loads, ok: run.printed === printed(b) });
+          }
+          return rows;
+        };
+        const board = (rows, label) => h("div", { class: "cases", role: "group", "aria-label": label }, rows.map((r) =>
+          h("div", { class: "case " + (r.ok ? "ok" : "no") }, [
+            h("small", { text: "Break " + r.b }),
+            h("b", { text: r.printed }),
+            h("span", { class: "tag", text: r.ok ? "Right" : "Wrong" })
+          ])));
+        const tally = (rows) => rows.filter((r) => r.ok).length + " of " + rows.length + " right. Most loads used: " + Math.max(...rows.map((r) => r.loads)) + ".";
+        const sumFixed = h("p", { class: "status", role: "status" });
+        const boxFixed = h("div", { class: "stage" });
+        const sumAgent = h("p", { class: "status", role: "status" });
+        const boxAgent = h("div", { class: "stage" });
+        /* The learner predicts first. 0 means no prediction yet. */
+        let guess = 0;
+        let ran = false;
+        /* One line for each prediction that the run does not bear out. */
+        const after = {
+          1: "You predicted 1. Line 7 is the same in every run, and more than one box is marked Right. Why does line 7 not always give a wrong answer?",
+          15: "You predicted 15. More than one box is marked Wrong. What do those break places have in common?",
+          16: "You predicted 16. Its own test passed, but line 7 never ran in that test. How much can a test tell you about a line it never ran?"
+        };
+        const runAgent = button("Run all 16 on the agent's version", "primary", () => {
+          const rows = sweep("agent");
+          const right = rows.filter((r) => r.ok).length;
+          ran = true;
+          sumAgent.textContent = "The agent's version: " + tally(rows);
+          boxAgent.textContent = "";
+          boxAgent.append(
+            board(rows, "The agent's version, all 16 break positions"),
+            rich("The agent's one passing test was evidence for one place. Your runs are evidence for every place the break can be in this game.")
+          );
+          picks.querySelectorAll(".btn").forEach((x) => {
+            if (x.getAttribute("aria-pressed") !== "true") x.disabled = true;
+            else if (guess === right) x.classList.add("right");
+          });
+          runAgent.disabled = true;
+          if (guess === right) {
+            say("good", right + " of " + rows.length + ", as you predicted."
+              + (rows[AGENT_TEST - 1].ok ? " The agent's own test, the break at save " + AGENT_TEST + ", is one of the " + right + "." : ""));
+          } else {
+            say("note", after[guess]);
+          }
+          solve();
+          toNext();
+        });
+        runAgent.disabled = true;
+        const prompt = rich("Now the agent's version, where line 7 is `" + CODE_AGENT[6].trim() + "`. It passed its own test, with the break at save " + AGENT_TEST
+          + ". Of the " + SAVES + " places, how many will it get right? Pick a number, then run it.");
+        const picks = h("div", { class: "kit", role: "group", "aria-label": "Of the " + SAVES + " places, how many will the agent's version get right?" });
+        GUESSES.forEach((n) => {
+          const b = button(String(n), "mono", () => {
+            if (ran) return;
+            guess = n;
+            picks.querySelectorAll(".btn").forEach((x) => {
+              x.classList.toggle("picked", x === b);
+              x.setAttribute("aria-pressed", x === b ? "true" : "false");
+            });
+            runAgent.disabled = false;
+          });
+          b.setAttribute("aria-pressed", "false");
+          picks.append(b);
+        });
+        const ask = h("div", { class: "stage", hidden: true }, [prompt, picks, runAgent]);
+        const runFixed = button("Run all 16 on the fixed version", "primary", () => {
+          const rows = sweep("fixed");
+          sumFixed.textContent = "The fixed version: " + tally(rows);
+          boxFixed.textContent = "";
+          boxFixed.append(
+            h("p", { class: "aside", text: "Each box shows where the break was and the save the code printed." }),
+            board(rows, "The fixed version, all 16 break positions")
+          );
+          if (rows.every((r) => r.ok)) {
+            runFixed.disabled = true;
+            ask.hidden = false;
+            reveal(ask);
+          }
+        });
+        stage.append(
+          rich("The agent's evidence was one test. But this game has only 16 places the break can be, so you can run every one."),
+          rich("The fixed version is the agent's code with line 7 changed to `" + CHANGES.find((c) => c[0] === "fixed")[2].trim() + "`."),
+          runFixed,
+          sumFixed,
+          boxFixed,
+          ask,
+          sumAgent,
+          boxAgent
+        );
+      }
+    }
+  ];
+
+  /* ---------- the closing screen ---------- */
+  const wrap = (stage) => {
+    const big = SIZES[SIZES.length - 1];
+    stage.append(
+      h("ol", { class: "steps" }, [
+        h("li", { text: "Cut what is left in half with every check. That is binary search: " + SIZES[0][0] + " saves in " + SIZES[0][1] + " loads, " + fmt(big[0]) + " saves in " + big[1] + "." }),
+        h("li", { text: "Ask what each line throws away. A broken save can still be the answer." }),
+        h("li", { text: "When there are only a few cases, run them all. The agent's one passing test was evidence for one place out of " + SAVES + "." })
+      ])
+    );
+  };
+
+  /* ---------- how this page checks itself ---------- */
+  const buildSelf = () => {
+    const all = [];
+    for (let b = 1; b <= SAVES; b += 1) all.push(b);
+    const even = all.filter((b) => b % 2 === 0 && b < SAVES);
+
+    const tableHits = PYTHON_SAYS.filter((row) => {
+      const run = runSearch(row[0], row[1]);
+      const ended = row[2] !== null;
+      const loads = run.trips.map((t) => t.mid);
+      /* low and high as they were at each load, then as they were at the end. */
+      const pairs = run.trips.map((t) => [t.low, t.high]);
+      if (ended) pairs.push([run.low, run.high]);
+      /* What each trip says it left behind must be what the next trip starts with. */
+      const handedOn = run.trips.every((t, k) => {
+        const next = pairs[k + 1];
+        return !next || (t.lowAfter === next[0] && t.highAfter === next[1]);
+      });
+      const cut = (list) => (ended ? list : list.slice(0, row[3].length));
+      return run.printed === row[2] && show(cut(loads)) === show(row[3]) && JSON.stringify(cut(pairs)) === JSON.stringify(row[4]) && handedOn;
+    }).length;
+
+    /* Step 1: every set of loads, against the rule that ends the round. */
+    let step1 = true;
+    for (let set = 0; set < 1 << (SAVES - 1); set += 1) {
+      const marks = {};
+      marks[SAVES] = "bad";
+      for (let k = 1; k < SAVES; k += 1) if (set & (1 << (k - 1))) marks[k] = works(k, FIRST_BREAK) ? "ok" : "bad";
+      const both = !!marks[FIRST_BREAK - 1] && !!marks[FIRST_BREAK];
+      if (foundBreak(marks) !== (both ? FIRST_BREAK : 0)) step1 = false;
+    }
+
+    /* Step 2: every game of 4 loads against the break that moves. */
+    const wins = [];
+    let losses = 0;
+    let fairQuestion = true;
+    const play = (lo, hi, ties, left, path, slipSize) => {
+      if (lo === hi) { wins.push(path); return; }
+      if (left === 0) {
+        losses += 1;
+        if (!slipSize || slipSize % 2 !== 0) fairQuestion = false;
+        return;
+      }
+      for (let k = lo; k < hi; k += 1) {
+        const move = dodge(lo, hi, k, ties);
+        play(move.lo, move.hi, ties + (move.tie ? 1 : 0), left - 1, path.concat(k), slipSize || (move.tie ? 0 : hi - lo + 1));
+      }
+    };
+    play(1, SAVES, 0, 4, [], 0);
+    const oneWin = wins.length === 1 && show(wins[0]) === "8, 12, 10, 9";
+
+    /* Step 3: the fixed version, for every place the break can be, at each size. */
+    const sizesOk = SIZES.every((size) => {
+      let most = 0;
+      let right = true;
+      for (let b = 1; b <= size[0]; b += 1) {
+        const run = runSearch("fixed", b, size[0], true);
+        if (run.loads > most) most = run.loads;
+        if (run.printed !== printed(b)) right = false;
+      }
+      return right && most === size[1];
+    });
+    const doubled = SIZES[1][0] * Math.pow(2, Math.round(Math.log2(SIZES[2][0] / SIZES[1][0]))) === SIZES[2][0] && SIZES[1][0] === 2 * SIZES[0][0];
+
+    /* Step 4: the agent's own test. */
+    const test = runSearch("agent", AGENT_TEST);
+    const traceOk = test.printed === printed(AGENT_TEST)
+      && test.trips.every((t) => t.ok && (t.low + t.high) % 2 === 1)
+      && test.trips.every((t, k) => {
+        const slip = k === 0 ? t.low + t.high : test.trips[k - 1].mid;
+        return new Set([t.mid, t.mid + 1, slip]).size === 3;
+      });
+
+    /* Steps 5 and 6: where the agent's version goes wrong, and how. */
+    const wrongAt = all.filter(fails);
+    const wrongOk = show(wrongAt) === show(even) && wrongAt.length === 7;
+    const dropOk = wrongAt.every((b) => {
+      const run = runSearch("agent", b);
+      const hit = run.trips.find((t) => t.mid === b);
+      return !!hit && !hit.ok && hit.highAfter === b - 1 && run.printed === printed(b - 1) && run.high < b && works(b - 1, b);
+    });
+
+    /* Step 5: a right run in which the middle save still lands on the first broken save. */
+    const nearMiss = all.filter((b) => !fails(b) && runSearch("agent", b).trips.some((t) => t.mid === b));
+    const nearHit = runSearch("agent", SAVES - 1).trips.find((t) => t.mid === SAVES - 1);
+    const nearOk = show(nearMiss) === String(SAVES - 1) && nearHit.low === SAVES - 1 && nearHit.highAfter === SAVES - 2;
+
+    /* Step 6: the other repair, on line 2. It takes one more trip than the agent's version in each run that was wrong. */
+    const orEqualOk = OTHER_REPAIR[1] === 2 && all.every((b) => runSearch("orEqual", b).printed === printed(b))
+      && wrongAt.every((b) => runSearch("orEqual", b).loads === runSearch("agent", b).loads + 1);
+
+    /* Step 7: the three changes. */
+    const plusOk = wrongAt.every((b) => runSearch("plusOne", b).printed === printed(b))
+      && runSearch("plusOne", AGENT_TEST).printed === printed(SAVES + 1);
+    const foreverOk = all.every((b) => {
+      const run = runSearch("forever", b);
+      if (b === SAVES) return run.printed === printed(SAVES);
+      const last = run.trips[run.trips.length - 1];
+      return run.printed === null && run.loads === TRIP_LIMIT && last.lowAfter === last.low && last.highAfter === last.high;
+    });
+    const fixedOk = all.every((b) => {
+      const run = runSearch("fixed", b);
+      return run.printed === printed(b) && run.loads === 4;
+    });
+    const agentRight = all.length - wrongAt.length;
+    /* Step 8: the prediction, and the three lines for a prediction that is off. */
+    const guessOk = GUESSES.includes(agentRight) && new Set(GUESSES).size === GUESSES.length
+      && agentRight > 1 && wrongAt.length > 1 && test.trips.every((t) => t.ok);
+
+    const checks = [
+      ["The stand-in does what real Python does for all " + PYTHON_SAYS.length + " runs in its table: 5 versions of the code, 16 places for the break. For each run that is what it prints, the saves it loads, and low and high at every load", tableHits === PYTHON_SAYS.length && PYTHON_SAYS.length === 80],
+      ["Step 1: with the break at save " + FIRST_BREAK + ", the round ends exactly when saves " + (FIRST_BREAK - 1) + " and " + FIRST_BREAK + " have both been loaded", step1 && FIRST_BREAK > 1 && FIRST_BREAK < SAVES],
+      ["Step 2: against the break that moves, 4 loads win in exactly one way: saves 8, 12, 10, 9", oneWin],
+      ["Step 2: in all " + fmt(losses) + " losing games, the load the feedback asks about had a save that splits the saves in doubt evenly", losses > 0 && fairQuestion],
+      ["Step 3: the fixed version, run for every place the break can be, needs at most 4, 5 and 20 loads for 16, 32 and 1,048,576 saves", sizesOk && doubled],
+      ["Step 4: the agent's test loads 8, 12, 14, 15 and prints 16. Every save it loads works, and each trip has three different choices", traceOk && show(test.trips.map((t) => t.mid)) === "8, 12, 14, 15"],
+      ["Step 5: the agent's version is wrong for the break at save 2, 4, 6, 8, 10, 12 and 14, and right for the other " + agentRight, wrongOk && agentRight === 9],
+      ["Step 5: the break at save 15 is the only right run where the middle save lands on the first broken save. low is already 15 there, so it still prints 15", nearOk],
+      ["Step 6: in each of the 7 wrong runs the middle save lands on the first broken save, line 7 sets high below it, and the save it prints works", wrongOk && dropOk],
+      ["Step 6: line 2 changed to while low <= high, with line 7 left alone, prints the right save for all 16. In the 7 wrong runs it goes around exactly once more", wrongOk && orEqualOk],
+      ["Step 7: print(low + 1) gives the right save for the 7 places the agent's version got wrong, and prints 17 for the agent's own test", wrongOk && plusOk],
+      ["Step 7: high = mid + 1 never ends for the break at saves 1 to 15. low and high stop changing, and the stand-in stops itself after " + TRIP_LIMIT + " trips", foreverOk],
+      ["Steps 7 and 8: high = mid prints the right save for all 16, in 4 loads each", fixedOk],
+      ["Step 8: " + agentRight + " is one of the four choices, more than one place is right and more than one is wrong, and line 7 never runs in the agent's own test", guessOk]
+    ];
+    const passed = checks.filter((c) => c[1]).length;
+    const stage = $("selfstage");
+    stage.textContent = "";
+    const box = h("div", { class: "results" });
+    checks.forEach((c) => box.append(verdict(c[1] ? "ok" : "no", c[0], "", c[1] ? "Pass" : "Fail")));
+    stage.append(
+      rich(passed + " of " + checks.length + " checks pass."),
+      rich("These checks rerun the JavaScript that stands in for Python on this page. They do not run real Python. A separate script runs the same code in real Python 3 and compares it with the table used in the first check: what each version prints, the saves it loads, and low and high at every load, for every place the break can be. For the loop that never ends it compares the first 8 trips."),
+      box
+    );
+  };
+  const openSelf = () => {
+    buildSelf();
+    $("lesson").hidden = true;
+    $("selfcard").hidden = false;
+    $("selftitle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  };
+  const closeSelf = () => {
+    $("selfcard").hidden = true;
+    $("lesson").hidden = false;
+    $("title").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  };
+
+  /* ---------- shell ---------- */
+  const paintMeter = () => {
+    const pips = $("pips");
+    pips.textContent = "";
+    for (let k = 0; k < TOTAL; k += 1) {
+      const done = state.done.includes(k);
+      const here = k === state.i;
+      const pip = h("button", { class: "pip" + (done ? " done" : "") + (here ? " now" : ""), "aria-label": "Go to step " + (k + 1) + (done ? ", done" : "") });
+      pip.type = "button";
+      if (here) pip.setAttribute("aria-current", "step");
+      pip.addEventListener("click", () => { state.i = k; mount(true); });
+      pips.append(pip);
+    }
+    $("count").textContent = state.i >= TOTAL ? "Done" : "Step " + (state.i + 1) + " of " + TOTAL;
+  };
+  const mount = (focus) => {
+    const stage = $("stage");
+    $("selfcard").hidden = true;
+    $("lesson").hidden = false;
+    stage.textContent = "";
+    hush();
+    const atEnd = state.i >= TOTAL;
+    $("title").textContent = atEnd ? "Three things to keep" : steps[state.i].title;
+    if (atEnd) wrap(stage); else steps[state.i].build(stage);
+    $("back").hidden = state.i === 0;
+    $("next").textContent = atEnd ? "Start over" : state.i === TOTAL - 1 ? "Finish" : "Continue";
+    $("next").disabled = atEnd ? false : !state.done.includes(state.i);
+    paintMeter();
+    if (focus) { $("title").focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  };
+  $("next").addEventListener("click", () => {
+    if (state.i >= TOTAL) { state.i = 0; state.done = []; state.broke = null; }
+    else state.i += 1;
+    mount(true);
+  });
+  $("back").addEventListener("click", () => { if (state.i > 0) { state.i -= 1; mount(true); } });
+  $("selftest").addEventListener("click", openSelf);
+  $("selfback").addEventListener("click", closeSelf);
+
+  const start = (saved) => {
+    if (saved && Number.isInteger(saved.i)) {
+      state.i = Math.max(0, Math.min(TOTAL, saved.i));
+      state.done = Array.isArray(saved.done) ? saved.done : [];
+      state.broke = Number.isInteger(saved.broke) && saved.broke >= 1 && saved.broke <= SAVES && fails(saved.broke) ? saved.broke : null;
+    }
+    mount(false);
+    if (location.hash === "#selftest") openSelf();
+    window.addEventListener("hashchange", () => {
+      if (location.hash === "#selftest") openSelf();
+      else if (!$("selfcard").hidden) closeSelf();
+    });
+  };
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ i: state.i, done: state.done, broke: state.broke }));
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
